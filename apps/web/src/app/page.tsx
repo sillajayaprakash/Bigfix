@@ -6,6 +6,7 @@ import {
   verifyEmailSchema,
 } from "@bugtrack/contracts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import WorkspaceDashboard from "./workspace-dashboard";
 
 const API_ORIGIN =
   process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:4000";
@@ -289,6 +290,16 @@ export default function HomePage() {
     );
   }
 
+  if (user && csrfToken) {
+    return (
+      <WorkspaceDashboard
+        user={user}
+        csrfToken={csrfToken}
+        onLogout={() => void logout()}
+      />
+    );
+  }
+
   return (
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="page-title">
@@ -310,8 +321,8 @@ export default function HomePage() {
               Signed in as <strong>{user.name}</strong> ({user.email}).
             </p>
             <p className="muted-copy">
-              Workspace and issue features are not part of this local
-              authentication step.
+              Your session is missing the workspace security token. Sign out and
+              sign in again to continue.
             </p>
             <button
               className="primary-button"

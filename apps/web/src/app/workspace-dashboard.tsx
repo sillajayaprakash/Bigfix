@@ -1,0 +1,1142 @@
+"use client";
+
+import {
+  createProjectSchema,
+  createWorkspaceSchema,
+  updateProjectSchema,
+  updateWorkspaceSchema,
+} from "@bugtrack/contracts";
+import { useEffect, useState, type FormEvent } from "react";
+import styles from "./workspace-dashboard.module.css";
+
+const API_ORIGIN =
+  process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:4000";
+
+type WorkspaceRole =
+  | "ADMIN"
+  | "PROJECT_MANAGER"
+  | "DEVELOPER"
+  | "QA"
+  | "VIEWER";
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  isEmailVerified: boolean;
+}
+
+interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  ownerId: string;
+  role: WorkspaceRole;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Project {
+  id: string;
+  workspaceId: string;
+  name: string;
+  key: string;
+  description?: string;
+  createdBy: string;
+  status: "ACTIVE" | "ARCHIVED";
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface PageResult<T> {
+  items: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+  };
+}
+
+class ApiResponseError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isWorkspaceRole(value: unknown): value is WorkspaceRole {
+  return (
+    value === "ADMIN" ||
+    value === "PROJECT_MANAGER" ||
+    value === "DEVELOPER" ||
+    value === "QA" ||
+    value === "VIEWER"
+  );
+}
+
+function readWorkspace(value: unknown): Workspace {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.slug !== "string" ||
+    typeof value.ownerId !== "string" ||
+    !isWorkspaceRole(value.role) ||
+    typeof value.createdAt !== "string" ||
+    typeof value.updatedAt !== "string" ||
+    (value.description !== undefined && typeof value.description !== "string")
+  ) {
+    throw new Error("The API returned an invalid workspace.");
+  }
+
+  return {
+    id: value.id,
+    name: value.name,
+    slug: value.slug,
+    ownerId: value.ownerId,
+    role: value.role,
+    ...(typeof value.description === "string"
+      ? { description: value.description }
+      : {}),
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  };
+}
+
+function readProject(value: unknown): Project {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.workspaceId !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.key !== "string" ||
+    typeof value.createdBy !== "string" ||
+    (value.status !== "ACTIVE" && value.status !== "ARCHIVED") ||
+    typeof value.createdAt !== "string" ||
+    typeof value.updatedAt !== "string" ||
+    (value.description !== undefined && typeof value.description !== "string")
+  ) {
+    throw new Error("The API returned an invalid project.");
+  }
+
+  return {
+    id: value.id,
+    workspaceId: value.workspaceId,
+    name: value.name,
+    key: value.key,
+    ...(typeof value.description === "string"
+      ? { description: value.description }
+      : {}),
+    createdBy: value.createdBy,
+    status: value.status,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  };
+}
+
+function readPage<T>(
+  value: unknown,
+  parseItem: (item: unknown) => T,
+): PageResult<T> {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.items) ||
+    !isRecord(value.pagination) ||
+    typeof value.pagination.page !== "number" ||
+    typeof value.pagination.limit !== "number" ||
+    typeof value.pagination.totalItems !== "number" ||
+    typeof value.pagination.totalPages !== "number"
+  ) {
+    throw new Error("The API returned an invalid page.");
+  }
+  return {
+    items: value.items.map(parseItem),
+    pagination: {
+      page: value.pagination.page,
+      limit: value.pagination.limit,
+      totalItems: value.pagination.totalItems,
+      totalPages: value.pagination.totalPages,
+    },
+  };
+}
+
+async function callApi(
+  path: string,
+  csrfToken: string,
+  options: {
+    method: "GET" | "POST" | "PATCH";
+    body?: unknown;
+  },
+): Promise<unknown> {
+  const headers = new Headers();
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (options.method !== "GET") {
+    headers.set("X-CSRF-Token", csrfToken);
+  }
+  const response = await fetch(`${API_ORIGIN}/api/v1${path}`, {
+    method: options.method,
+    credentials: "include",
+    headers,
+    ...(options.body === undefined
+      ? {}
+      : { body: JSON.stringify(options.body) }),
+  });
+
+  let responseBody: unknown;
+  try {
+    responseBody = await response.json();
+  } catch {
+    throw new Error("The API returned an unreadable response.");
+  }
+  if (
+    !isRecord(responseBody) ||
+    typeof responseBody.success !== "boolean" ||
+    typeof responseBody.message !== "string"
+  ) {
+    throw new Error("The API returned an invalid response.");
+  }
+  if (!response.ok || !responseBody.success) {
+    throw new ApiResponseError(responseBody.message, response.status);
+  }
+  return responseBody.data;
+}
+
+function readWorkspaceFromData(data: unknown): Workspace {
+  if (!isRecord(data)) {
+    throw new Error("The API response did not include a workspace.");
+  }
+  return readWorkspace(data.workspace);
+}
+
+function readProjectFromData(data: unknown): Project {
+  if (!isRecord(data)) {
+    throw new Error("The API response did not include a project.");
+  }
+  return readProject(data.project);
+}
+
+function canManageProjects(role: WorkspaceRole): boolean {
+  return role === "ADMIN" || role === "PROJECT_MANAGER";
+}
+
+function roleLabel(role: WorkspaceRole): string {
+  return role
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export default function WorkspaceDashboard({
+  user,
+  csrfToken,
+  onLogout,
+}: {
+  user: User;
+  csrfToken: string;
+  onLogout: () => void;
+}) {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspacePage, setWorkspacePage] = useState(1);
+  const [workspacePageCount, setWorkspacePageCount] = useState(0);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(
+    null,
+  );
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectPage, setProjectPage] = useState(1);
+  const [projectPageCount, setProjectPageCount] = useState(0);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
+  const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
+  const [isLoadingProject, setIsLoadingProject] = useState(false);
+  const [isWorking, setIsWorking] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
+  const [showProjectForm, setShowProjectForm] = useState(false);
+  const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);
+  const [showProjectEditor, setShowProjectEditor] = useState(false);
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [workspaceDescription, setWorkspaceDescription] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [projectKey, setProjectKey] = useState("");
+  const [projectDescription, setProjectDescription] = useState("");
+  const [editWorkspaceName, setEditWorkspaceName] = useState("");
+  const [editWorkspaceDescription, setEditWorkspaceDescription] = useState("");
+  const [editProjectName, setEditProjectName] = useState("");
+  const [editProjectDescription, setEditProjectDescription] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setIsLoadingWorkspaces(true);
+    void callApi(`/workspaces?page=${workspacePage}&limit=100`, csrfToken, {
+      method: "GET",
+    })
+      .then((data) => readPage(data, readWorkspace))
+      .then((result) => {
+        if (!active) {
+          return;
+        }
+        setWorkspaces(result.items);
+        setWorkspacePageCount(result.pagination.totalPages);
+        setSelectedWorkspaceId(
+          (current) => current ?? result.items[0]?.id ?? null,
+        );
+        setErrorMessage("");
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "Could not load your workspaces.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingWorkspaces(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [csrfToken, workspacePage]);
+
+  useEffect(() => {
+    if (!selectedWorkspaceId) {
+      setWorkspace(null);
+      setProjects([]);
+      setSelectedProject(null);
+      return;
+    }
+
+    let active = true;
+    setIsLoadingWorkspace(true);
+    setWorkspace(null);
+    setProjects([]);
+    setSelectedProject(null);
+    setProjectPage(1);
+    setShowProjectForm(false);
+    setShowProjectEditor(false);
+
+    void Promise.all([
+      callApi(`/workspaces/${selectedWorkspaceId}`, csrfToken, {
+        method: "GET",
+      }).then(readWorkspaceFromData),
+      callApi(
+        `/workspaces/${selectedWorkspaceId}/projects?page=${projectPage}&limit=100`,
+        csrfToken,
+        { method: "GET" },
+      ).then((data) => readPage(data, readProject)),
+    ])
+      .then(([workspaceData, projectData]) => {
+        if (!active) {
+          return;
+        }
+        setWorkspace(workspaceData);
+        setEditWorkspaceName(workspaceData.name);
+        setEditWorkspaceDescription(workspaceData.description ?? "");
+        setProjects(projectData.items);
+        setProjectPageCount(projectData.pagination.totalPages);
+        setErrorMessage("");
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "Could not load this workspace.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingWorkspace(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [csrfToken, selectedWorkspaceId, projectPage]);
+
+  function showError(error: unknown, fallback: string) {
+    setErrorMessage(error instanceof Error ? error.message : fallback);
+    setNotice("");
+  }
+
+  async function submitWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage("");
+    setNotice("");
+    const parsed = createWorkspaceSchema.safeParse({
+      name: workspaceName,
+      ...(workspaceDescription.trim()
+        ? { description: workspaceDescription }
+        : {}),
+    });
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? "Check workspace details.");
+      return;
+    }
+
+    setIsWorking(true);
+    try {
+      const data = await callApi("/workspaces", csrfToken, {
+        method: "POST",
+        body: parsed.data,
+      });
+      const created = readWorkspaceFromData(data);
+      setWorkspacePage(1);
+      setSelectedWorkspaceId(created.id);
+      setWorkspaces((current) => [created, ...current]);
+      setWorkspaceName("");
+      setWorkspaceDescription("");
+      setShowWorkspaceForm(false);
+      setNotice(`Workspace “${created.name}” created.`);
+    } catch (error) {
+      showError(error, "Workspace creation failed.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function submitWorkspaceSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace) {
+      return;
+    }
+    setErrorMessage("");
+    setNotice("");
+    const parsed = updateWorkspaceSchema.safeParse({
+      name: editWorkspaceName,
+      description: editWorkspaceDescription.trim() || null,
+    });
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? "Check workspace details.");
+      return;
+    }
+
+    setIsWorking(true);
+    try {
+      const data = await callApi(`/workspaces/${workspace.id}`, csrfToken, {
+        method: "PATCH",
+        body: parsed.data,
+      });
+      const updated = readWorkspaceFromData(data);
+      setWorkspace(updated);
+      setWorkspaces((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setEditWorkspaceName(updated.name);
+      setEditWorkspaceDescription(updated.description ?? "");
+      setShowWorkspaceSettings(false);
+      setNotice("Workspace settings saved.");
+    } catch (error) {
+      showError(error, "Workspace settings could not be saved.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function submitProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace) {
+      return;
+    }
+    setErrorMessage("");
+    setNotice("");
+    const parsed = createProjectSchema.safeParse({
+      name: projectName,
+      key: projectKey,
+      ...(projectDescription.trim()
+        ? { description: projectDescription }
+        : {}),
+    });
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? "Check project details.");
+      return;
+    }
+
+    setIsWorking(true);
+    try {
+      const data = await callApi(
+        `/workspaces/${workspace.id}/projects`,
+        csrfToken,
+        { method: "POST", body: parsed.data },
+      );
+      const created = readProjectFromData(data);
+      setProjects((current) => [created, ...current]);
+      setSelectedProject(created);
+      setProjectName("");
+      setProjectKey("");
+      setProjectDescription("");
+      setShowProjectForm(false);
+      setNotice(`Project “${created.key}” created.`);
+    } catch (error) {
+      showError(error, "Project creation failed.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function openProject(projectId: string) {
+    setErrorMessage("");
+    setNotice("");
+    setIsLoadingProject(true);
+    setSelectedProject(null);
+    try {
+      const data = await callApi(`/projects/${projectId}`, csrfToken, {
+        method: "GET",
+      });
+      const selected = readProjectFromData(data);
+      setSelectedProject(selected);
+      setEditProjectName(selected.name);
+      setEditProjectDescription(selected.description ?? "");
+    } catch (error) {
+      showError(error, "Project details could not be loaded.");
+    } finally {
+      setIsLoadingProject(false);
+    }
+  }
+
+  async function submitProjectSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedProject) {
+      return;
+    }
+    setErrorMessage("");
+    setNotice("");
+    const parsed = updateProjectSchema.safeParse({
+      name: editProjectName,
+      description: editProjectDescription.trim() || null,
+    });
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? "Check project details.");
+      return;
+    }
+
+    setIsWorking(true);
+    try {
+      const data = await callApi(
+        `/projects/${selectedProject.id}`,
+        csrfToken,
+        { method: "PATCH", body: parsed.data },
+      );
+      const updated = readProjectFromData(data);
+      setSelectedProject(updated);
+      setProjects((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setEditProjectName(updated.name);
+      setEditProjectDescription(updated.description ?? "");
+      setShowProjectEditor(false);
+      setNotice("Project details saved.");
+    } catch (error) {
+      showError(error, "Project details could not be saved.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function archiveProject() {
+    if (!selectedProject) {
+      return;
+    }
+    setErrorMessage("");
+    setNotice("");
+    setIsWorking(true);
+    try {
+      const data = await callApi(
+        `/projects/${selectedProject.id}/archive`,
+        csrfToken,
+        { method: "POST", body: {} },
+      );
+      const archived = readProjectFromData(data);
+      setSelectedProject(archived);
+      setProjects((current) =>
+        current.map((item) => (item.id === archived.id ? archived : item)),
+      );
+      setNotice(`Project “${archived.key}” archived.`);
+    } catch (error) {
+      showError(error, "Project could not be archived.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  const canManage = workspace ? canManageProjects(workspace.role) : false;
+
+  return (
+    <main className={styles.appShell}>
+      <aside className={styles.sidebar} aria-label="Workspace navigation">
+        <a className={styles.brand} href="/" aria-label="BugTrack home">
+          <span className={styles.brandMark} aria-hidden="true">
+            B
+          </span>
+          <span>BugTrack</span>
+        </a>
+        <div className={styles.sidebarSection}>
+          <div className={styles.sidebarHeading}>
+            <span>Workspaces</span>
+            <button
+              className={styles.iconButton}
+              type="button"
+              onClick={() => {
+                setErrorMessage("");
+                setShowWorkspaceForm((current) => !current);
+              }}
+              aria-label="Create workspace"
+              title="Create workspace"
+            >
+              +
+            </button>
+          </div>
+          {isLoadingWorkspaces && workspaces.length === 0 ? (
+            <p className={styles.sidebarHint} role="status">
+              Loading…
+            </p>
+          ) : workspaces.length === 0 ? (
+            <p className={styles.sidebarHint}>No workspaces yet</p>
+          ) : (
+            <nav className={styles.workspaceNav} aria-label="Your workspaces">
+              {workspaces.map((item) => (
+                <button
+                  className={`${styles.workspaceNavItem} ${
+                    selectedWorkspaceId === item.id ? styles.navItemSelected : ""
+                  }`}
+                  type="button"
+                  key={item.id}
+                  aria-current={
+                    selectedWorkspaceId === item.id ? "page" : undefined
+                  }
+                  onClick={() => {
+                    setSelectedWorkspaceId(item.id);
+                    setSelectedProject(null);
+                    setErrorMessage("");
+                    setNotice("");
+                  }}
+                >
+                  <span className={styles.workspaceInitial} aria-hidden="true">
+                    {item.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className={styles.workspaceName}>{item.name}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+          {workspacePageCount > 1 && (
+            <div className={styles.pager}>
+              <button
+                type="button"
+                className={styles.textButton}
+                disabled={workspacePage <= 1 || isLoadingWorkspaces}
+                onClick={() => setWorkspacePage((page) => page - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                {workspacePage} / {workspacePageCount}
+              </span>
+              <button
+                type="button"
+                className={styles.textButton}
+                disabled={
+                  workspacePage >= workspacePageCount || isLoadingWorkspaces
+                }
+                onClick={() => setWorkspacePage((page) => page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
+        <div className={styles.sidebarFooter}>
+          <div className={styles.userIdentity}>
+            <span className={styles.avatar} aria-hidden="true">
+              {user.name.slice(0, 1).toUpperCase()}
+            </span>
+            <span className={styles.userText}>
+              <strong>{user.name}</strong>
+              <span>{user.email}</span>
+            </span>
+          </div>
+          <button
+            className={styles.secondaryButton}
+            type="button"
+            onClick={onLogout}
+          >
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <section className={styles.mainContent}>
+        <header className={styles.topbar}>
+          <div>
+            <p className={styles.eyebrow}>BUGTRACK · WORKSPACES</p>
+            <h1>{workspace?.name ?? "Your workspaces"}</h1>
+          </div>
+          {workspace && (
+            <div className={styles.topbarMeta}>
+              <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
+              <span className={styles.slugText}>{workspace.slug}</span>
+            </div>
+          )}
+        </header>
+
+        <div className={styles.contentArea}>
+          {errorMessage && (
+            <p className={styles.errorBanner} role="alert">
+              {errorMessage}
+            </p>
+          )}
+          {notice && (
+            <p className={styles.noticeBanner} role="status">
+              {notice}
+            </p>
+          )}
+
+          {showWorkspaceForm && (
+            <section className={styles.formCard} aria-labelledby="create-workspace">
+              <div className={styles.sectionHeader}>
+                <div>
+                  <p className={styles.eyebrow}>GET STARTED</p>
+                  <h2 id="create-workspace">Create a workspace</h2>
+                </div>
+                <button
+                  className={styles.textButton}
+                  type="button"
+                  onClick={() => setShowWorkspaceForm(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+              <form className={styles.formGrid} onSubmit={submitWorkspace}>
+                <label>
+                  Workspace name
+                  <input
+                    autoFocus
+                    maxLength={100}
+                    value={workspaceName}
+                    onChange={(event) => setWorkspaceName(event.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Description <span className={styles.optional}>(optional)</span>
+                  <textarea
+                    maxLength={1000}
+                    rows={3}
+                    value={workspaceDescription}
+                    onChange={(event) =>
+                      setWorkspaceDescription(event.target.value)
+                    }
+                  />
+                </label>
+                <p className={styles.fieldHint}>
+                  The workspace URL will be generated from its name.
+                </p>
+                <div className={styles.formActions}>
+                  <button
+                    className={styles.primaryButton}
+                    type="submit"
+                    disabled={isWorking}
+                  >
+                    {isWorking ? "Creating…" : "Create workspace"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {!isLoadingWorkspaces &&
+            workspaces.length === 0 &&
+            !showWorkspaceForm && (
+              <section className={styles.emptyState}>
+                <div className={styles.emptyIcon} aria-hidden="true">
+                  W
+                </div>
+                <p className={styles.eyebrow}>A PLACE FOR YOUR TEAM</p>
+                <h2>Create your first workspace</h2>
+                <p>
+                  Keep projects together in a workspace. You’ll be its admin,
+                  and can manage its projects locally.
+                </p>
+                <button
+                  className={styles.primaryButton}
+                  type="button"
+                  onClick={() => setShowWorkspaceForm(true)}
+                >
+                  Create workspace
+                </button>
+              </section>
+            )}
+
+          {isLoadingWorkspace && (
+            <p className={styles.loadingState} role="status">
+              Loading workspace…
+            </p>
+          )}
+
+          {workspace && !isLoadingWorkspace && (
+            <>
+              {selectedProject ? (
+                <section className={styles.projectDetail}>
+                  <button
+                    type="button"
+                    className={styles.backButton}
+                    onClick={() => setSelectedProject(null)}
+                  >
+                    <span aria-hidden="true">←</span> All projects
+                  </button>
+                  <div className={styles.detailHeading}>
+                    <div className={styles.projectKeyLarge}>
+                      {selectedProject.key}
+                    </div>
+                    <div className={styles.detailTitle}>
+                      <p className={styles.eyebrow}>PROJECT</p>
+                      <h2>{selectedProject.name}</h2>
+                    </div>
+                    <span
+                      className={`${styles.statusBadge} ${
+                        selectedProject.status === "ARCHIVED"
+                          ? styles.archivedBadge
+                          : styles.activeBadge
+                      }`}
+                    >
+                      {selectedProject.status === "ACTIVE" ? "Active" : "Archived"}
+                    </span>
+                  </div>
+                  <div className={styles.detailCard}>
+                    <h3>About this project</h3>
+                    <p className={styles.description}>
+                      {selectedProject.description || "No description yet."}
+                    </p>
+                    <dl className={styles.detailList}>
+                      <div>
+                        <dt>Project key</dt>
+                        <dd>{selectedProject.key}</dd>
+                      </div>
+                      <div>
+                        <dt>Created</dt>
+                        <dd>
+                          {new Date(selectedProject.createdAt).toLocaleDateString()}
+                        </dd>
+                      </div>
+                    </dl>
+                    {canManage && selectedProject.status === "ACTIVE" && (
+                      <div className={styles.detailActions}>
+                        <button
+                          className={styles.secondaryButton}
+                          type="button"
+                          onClick={() => {
+                            setEditProjectName(selectedProject.name);
+                            setEditProjectDescription(
+                              selectedProject.description ?? "",
+                            );
+                            setShowProjectEditor((current) => !current);
+                          }}
+                        >
+                          {showProjectEditor ? "Cancel editing" : "Edit project"}
+                        </button>
+                        <button
+                          className={styles.dangerButton}
+                          type="button"
+                          disabled={isWorking}
+                          onClick={() => void archiveProject()}
+                        >
+                          {isWorking ? "Archiving…" : "Archive project"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {showProjectEditor && canManage && (
+                    <section className={styles.formCard}>
+                      <h3>Edit project</h3>
+                      <form
+                        className={styles.formGrid}
+                        onSubmit={submitProjectSettings}
+                      >
+                        <label>
+                          Project name
+                          <input
+                            maxLength={100}
+                            value={editProjectName}
+                            onChange={(event) =>
+                              setEditProjectName(event.target.value)
+                            }
+                            required
+                          />
+                        </label>
+                        <label>
+                          Description
+                          <textarea
+                            maxLength={1000}
+                            rows={3}
+                            value={editProjectDescription}
+                            onChange={(event) =>
+                              setEditProjectDescription(event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className={styles.formActions}>
+                          <button
+                            className={styles.primaryButton}
+                            type="submit"
+                            disabled={isWorking}
+                          >
+                            {isWorking ? "Saving…" : "Save changes"}
+                          </button>
+                        </div>
+                      </form>
+                    </section>
+                  )}
+                </section>
+              ) : (
+                <>
+                  <div className={styles.workspaceHeading}>
+                    <div>
+                      <p className={styles.eyebrow}>WORKSPACE</p>
+                      <h2>{workspace.name}</h2>
+                      <p className={styles.description}>
+                        {workspace.description || "No workspace description."}
+                      </p>
+                    </div>
+                    {workspace.role === "ADMIN" && (
+                      <button
+                        className={styles.secondaryButton}
+                        type="button"
+                        onClick={() => {
+                          setEditWorkspaceName(workspace.name);
+                          setEditWorkspaceDescription(
+                            workspace.description ?? "",
+                          );
+                          setShowWorkspaceSettings((current) => !current);
+                        }}
+                      >
+                        {showWorkspaceSettings
+                          ? "Close settings"
+                          : "Workspace settings"}
+                      </button>
+                    )}
+                  </div>
+
+                  {showWorkspaceSettings && workspace.role === "ADMIN" && (
+                    <section className={styles.formCard}>
+                      <div className={styles.sectionHeader}>
+                        <div>
+                          <p className={styles.eyebrow}>ADMIN SETTINGS</p>
+                          <h3>Edit workspace</h3>
+                        </div>
+                      </div>
+                      <form
+                        className={styles.formGrid}
+                        onSubmit={submitWorkspaceSettings}
+                      >
+                        <label>
+                          Workspace name
+                          <input
+                            maxLength={100}
+                            value={editWorkspaceName}
+                            onChange={(event) =>
+                              setEditWorkspaceName(event.target.value)
+                            }
+                            required
+                          />
+                        </label>
+                        <label>
+                          Description
+                          <textarea
+                            maxLength={1000}
+                            rows={3}
+                            value={editWorkspaceDescription}
+                            onChange={(event) =>
+                              setEditWorkspaceDescription(event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className={styles.formActions}>
+                          <button
+                            className={styles.primaryButton}
+                            type="submit"
+                            disabled={isWorking}
+                          >
+                            {isWorking ? "Saving…" : "Save settings"}
+                          </button>
+                        </div>
+                      </form>
+                    </section>
+                  )}
+
+                  <div className={styles.sectionHeader}>
+                    <div>
+                      <p className={styles.eyebrow}>WORKSPACE PROJECTS</p>
+                      <h2>Projects</h2>
+                    </div>
+                    {canManage && (
+                      <button
+                        className={styles.primaryButton}
+                        type="button"
+                        onClick={() => {
+                          setErrorMessage("");
+                          setShowProjectForm((current) => !current);
+                        }}
+                      >
+                        {showProjectForm ? "Cancel" : "New project"}
+                      </button>
+                    )}
+                  </div>
+
+                  {showProjectForm && canManage && (
+                    <section className={styles.formCard}>
+                      <h3>Create a project</h3>
+                      <form className={styles.formGrid} onSubmit={submitProject}>
+                        <label>
+                          Project name
+                          <input
+                            autoFocus
+                            maxLength={100}
+                            value={projectName}
+                            onChange={(event) =>
+                              setProjectName(event.target.value)
+                            }
+                            required
+                          />
+                        </label>
+                        <label>
+                          Project key
+                          <input
+                            autoCapitalize="characters"
+                            maxLength={10}
+                            pattern="[A-Z][A-Z0-9]{1,9}"
+                            placeholder="e.g. WEB1"
+                            value={projectKey}
+                            onChange={(event) =>
+                              setProjectKey(event.target.value.toUpperCase())
+                            }
+                            required
+                          />
+                          <span className={styles.fieldHint}>
+                            2–10 uppercase letters or digits; start with a letter.
+                          </span>
+                        </label>
+                        <label>
+                          Description <span className={styles.optional}>(optional)</span>
+                          <textarea
+                            maxLength={1000}
+                            rows={3}
+                            value={projectDescription}
+                            onChange={(event) =>
+                              setProjectDescription(event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className={styles.formActions}>
+                          <button
+                            className={styles.primaryButton}
+                            type="submit"
+                            disabled={isWorking}
+                          >
+                            {isWorking ? "Creating…" : "Create project"}
+                          </button>
+                        </div>
+                      </form>
+                    </section>
+                  )}
+
+                  {isLoadingProject && (
+                    <p className={styles.loadingState} role="status">
+                      Loading project…
+                    </p>
+                  )}
+                  {projects.length === 0 && !isLoadingProject ? (
+                    <div className={styles.emptyProjects}>
+                      <h3>No projects in this workspace yet</h3>
+                      <p>
+                        {canManage
+                          ? "Create a project to organize work for this team."
+                          : "A workspace project manager can create projects here."}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className={styles.projectList}>
+                      {projects.map((project) => (
+                        <button
+                          type="button"
+                          className={styles.projectRow}
+                          key={project.id}
+                          onClick={() => void openProject(project.id)}
+                        >
+                          <span className={styles.projectKey}>
+                            {project.key}
+                          </span>
+                          <span className={styles.projectRowName}>
+                            <strong>{project.name}</strong>
+                            <span>
+                              {project.description || "No description"}
+                            </span>
+                          </span>
+                          <span
+                            className={`${styles.statusBadge} ${
+                              project.status === "ARCHIVED"
+                                ? styles.archivedBadge
+                                : styles.activeBadge
+                            }`}
+                          >
+                            {project.status === "ACTIVE" ? "Active" : "Archived"}
+                          </span>
+                          <span className={styles.rowArrow} aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {projectPageCount > 1 && (
+                    <div className={styles.pager}>
+                      <button
+                        type="button"
+                        className={styles.textButton}
+                        disabled={projectPage <= 1 || isLoadingWorkspace}
+                        onClick={() => setProjectPage((page) => page - 1)}
+                      >
+                        Previous
+                      </button>
+                      <span>
+                        {projectPage} / {projectPageCount}
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.textButton}
+                        disabled={
+                          projectPage >= projectPageCount || isLoadingWorkspace
+                        }
+                        onClick={() => setProjectPage((page) => page + 1)}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
