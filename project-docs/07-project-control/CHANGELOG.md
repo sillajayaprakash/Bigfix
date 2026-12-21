@@ -62,3 +62,4 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 - Rechecked MongoDB driver release notes and current Mongoose compatibility docs. Mongoose 9.13.6 is listed as compatible with MongoDB 8.x; keep the approved driver 7.9.1+ within 7.9.x and enforce the resolved version in the dependency lockfile.
 - Recorded owner approval for local MongoDB Community 9.0.9 as an isolated, loopback-only single-node replica set and 30-minute idle / 7-day absolute session expiry with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls.
 - Enabled pnpm 12.30.1 through Corepack after reporting installed tools; Mailpit installation is deferred. No Atlas connection/resource, paid service, or other phase is authorized.
+- Created the pnpm monorepo scaffold and lockfile; the API manifest and workspace override resolve MongoDB driver 7.9.1 exactly. `pnpm audit` reported no known vulnerabilities.

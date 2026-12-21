@@ -1,10 +1,11 @@
 # BugTrack — Vibe-Coding Project Blueprint
 
-**Status:** Pre-development documentation pack. No application code has been started.
+**Status:** Local Phase 1 implementation is authorized; the rest of the project remains in planning/design.
 
 This repository blueprint is the source of truth for product scope, architecture, design handoff, implementation rules, quality gates, and project progress.
 
 ## Selected decisions
+
 - Separate frontend and backend.
 - pnpm monorepo.
 - Next.js + TypeScript frontend.
@@ -19,14 +20,38 @@ This repository blueprint is the source of truth for product scope, architecture
 - MVP-first delivery.
 
 ## Before coding
+
 1. Read `AGENTS.md`.
 2. Read `project-docs/01-product/PROJECT_OVERVIEW.md` and `PRD.md`.
 3. Read the architecture documents relevant to the task.
 4. Complete the Stitch design handoff using `project-docs/03-design/`.
 5. Break the work into tasks in `project-docs/07-project-control/TASK_TRACKER.md`.
-6. Do not create application code until the owner explicitly approves the start of implementation.
+6. Follow the scope in `project-docs/02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`; no phase beyond local authentication is authorized.
+
+## Phase 1 local workspace
+
+Prerequisites: Node.js 24.x and Corepack. The workspace pins pnpm 12.30.1 through Corepack.
+
+```powershell
+corepack pnpm install
+corepack pnpm dev
+```
+
+The API listens at `http://127.0.0.1:4000`; its liveness check is `http://127.0.0.1:4000/health/live`. The web app listens at `http://127.0.0.1:3000`.
+
+Run checks from the repository root:
+
+```powershell
+corepack pnpm test
+corepack pnpm typecheck
+corepack pnpm lint
+corepack pnpm build
+```
+
+Local MongoDB setup and authentication flows are added as their Phase 1 steps are completed. Do not connect this local workspace to Atlas.
 
 ## Documentation map
+
 - `project-docs/01-product/`: product requirements and user workflows.
 - `project-docs/02-architecture/`: technical design and contracts.
 - `project-docs/03-design/`: Stitch handoff and UI rules.

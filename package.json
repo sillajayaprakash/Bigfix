@@ -1,0 +1,28 @@
+{
+  "name": "bugtrack",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB \"corepack pnpm --filter @bugtrack/api dev\" \"corepack pnpm --filter @bugtrack/web dev\"",
+    "dev:api": "corepack pnpm --filter @bugtrack/api dev",
+    "dev:web": "corepack pnpm --filter @bugtrack/web dev",
+    "build": "corepack pnpm -r --if-present build",
+    "test": "corepack pnpm -r --if-present test",
+    "typecheck": "corepack pnpm -r --if-present typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "concurrently": "10.1.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  }
+}

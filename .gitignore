@@ -17,6 +17,8 @@ node_modules/
 coverage/
 dist/
 build/
+**/.next/
+*.tsbuildinfo
 
 # Local tooling noise
 *.log

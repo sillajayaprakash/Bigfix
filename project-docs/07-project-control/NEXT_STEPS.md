@@ -1,10 +1,10 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. No application source code has yet been generated. Other project phases remain blocked.
+Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace foundation is scaffolded; auth is pending. Other project phases remain blocked.
 
 ## Latest design planning update
-- Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation remains blocked.
+- Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation outside the authorized local Phase 1 remains blocked.
 - Updated `project-docs/03-design/STITCH_DESIGN_WORK_PLAN.md` with DPLAN-001..DPLAN-020, dependencies, and acceptance criteria.
 - Updated design handoff, review report, decision log, tracker, and project status. No application code changed; no tests were run (documentation-only task).
 - Added `DESIGN_TOKENS.md`, `REUSABLE_COMPONENT_SPEC.md`, `RESPONSIVE_DESIGN_SPEC.md`, and `STITCH_EXPORT_INDEX.md`. DPLAN-003 and DPLAN-020 are complete; DPLAN-002 remains in progress; DPLAN-004..DPLAN-008 are blocked because Stitch authoring/export access and responsive PNGs are unavailable.
@@ -41,7 +41,7 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 - **Paid Atlas candidates:** M10 no longer fits and is superseded on cost (DSD-013 history retained); Flex is excluded. Paid Free backup is also excluded by the ceiling.
 - **Deployment classification and production objectives:** DSD-015 classifies the target as demo/portfolio, allows non-sensitive demo data only, and explicitly gives no production availability, RPO, or RTO guarantees. Selecting production targets is closed out as a non-goal for this deployment.
 - **Atlas baseline:** DSD-016 conditionally approves Atlas Free for demo/portfolio design, with all DSD-015 conditions. Atlas Free's current MongoDB 8.0 is managed by Atlas; the owner cannot pin server version/FCV. The prior 8.0/FCV 8.0 pinned proposal is therefore marked not achievable, not left as a selection question.
-- **Client candidates:** DSD-017 conditionally retains Mongoose 9.13.6 and driver 7.9.1+ within 7.9.x. This is not final dependency selection or deployment validation; the mandated pre-implementation security/version/compatibility recheck remains.
+- **Client candidates:** DSD-017's security/version/compatibility recheck is complete for the local Phase 1 workspace. Mongoose 9.13.6 and driver 7.9.1 are pinned in the manifest/lockfile; workload and Atlas validation remain outstanding. Repeat the check before future implementation if the resolved versions change.
 - **AI execution in the $0 demo:** DSD-018 defers paid OpenAI execution until an owner-approved no-cost provider exists; this is not removal from the MVP. Manual category selection/editing remains fully available. Issue Detail displays a deployment-unavailable message, no fake/sample suggestion or AI action. The disabled provider creates no job, outbox entry, quota use, or pending suggestion.
 - **Queue/worker design:** DSD-020 conditionally approves Atlas Free MongoDB-backed durable polling for job transport only. Worker can run in the API process. Proposed lease/fencing, five total attempts, terminal failure, duplicate-safe handlers, 5-second default polling with idle backoff, and email expiry checks remain to be validated against Atlas Free and DSD-008. Hosting, other Redis uses, Socket.IO adapter, and email provider remain open.
 - **Phase 1 local authentication:** See `../02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`. DSD-021 approves isolated MongoDB 9.0.9 single-node replica set on 127.0.0.1:27018 and 30-minute idle / 7-day absolute sessions with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls. The existing standalone service/data on 127.0.0.1:27017 must remain untouched. Mailpit installation is deferred; hosted email remains out of scope.
@@ -66,7 +66,7 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 6. Complete DPLAN-009..DPLAN-015: responsive My Issues/Inbox/Settings and designs for login/register, workspace selection/creation, project overview, and members/invitations.
 7. Complete documented API/permission contracts before finalizing DPLAN-017 interaction mapping; no design work may invent missing contracts.
 8. Complete accessibility/keyboard guidance and state/artifact audit (DPLAN-016..DPLAN-018), then owner review and handoff closure (DPLAN-019).
-9. Keep implementation blocked until the owner explicitly authorizes it. Design handoff closure does not authorize implementation.
+9. Keep implementation outside the authorized local Phase 1 blocked. Design handoff closure does not authorize other phases.
 
 **Immediate next action:** Complete the authorized local Phase 1 foundation, configure and verify the isolated MongoDB replica set, then implement and test the auth flows. Do not install Mailpit until the email-verification integration step is ready and the owner is informed. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
 
