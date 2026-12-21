@@ -63,3 +63,8 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 - Recorded owner approval for local MongoDB Community 9.0.9 as an isolated, loopback-only single-node replica set and 30-minute idle / 7-day absolute session expiry with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls.
 - Enabled pnpm 12.30.1 through Corepack after reporting installed tools; Mailpit installation is deferred. No Atlas connection/resource, paid service, or other phase is authorized.
 - Created the pnpm monorepo scaffold and lockfile; the API manifest and workspace override resolve MongoDB driver 7.9.1 exactly. `pnpm audit` reported no known vulnerabilities.
+
+## 2026-12-21 — Local MongoDB replica set setup
+- Added guarded `db:start`, `db:status`, and `db:stop` commands for the approved isolated MongoDB 9.0.9 replica set on `127.0.0.1:27018`, with its own local data directory.
+- Fixed mongosh argument quoting for replica-set initialization and used a graceful MongoDB shutdown; confirmed the existing standalone service on `127.0.0.1:27017` remained unchanged.
+- Documented the local development URI and lifecycle commands. Verified start, status, graceful stop, restart, and status; authentication remains pending.

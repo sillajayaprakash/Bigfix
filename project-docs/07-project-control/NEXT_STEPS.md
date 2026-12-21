@@ -1,7 +1,7 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace foundation is scaffolded; auth is pending. Other project phases remain blocked.
+Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace is scaffolded, and the isolated MongoDB 9.0.9 replica set on port 27018 is configured and verified; auth is pending. Other project phases remain blocked.
 
 ## Latest design planning update
 - Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation outside the authorized local Phase 1 remains blocked.
@@ -68,7 +68,7 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 8. Complete accessibility/keyboard guidance and state/artifact audit (DPLAN-016..DPLAN-018), then owner review and handoff closure (DPLAN-019).
 9. Keep implementation outside the authorized local Phase 1 blocked. Design handoff closure does not authorize other phases.
 
-**Immediate next action:** Complete the authorized local Phase 1 foundation, configure and verify the isolated MongoDB replica set, then implement and test the auth flows. Do not install Mailpit until the email-verification integration step is ready and the owner is informed. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
+**Immediate next action:** Implement the authorized local authentication contracts and persistence against the verified local replica set. Do not install Mailpit until the email-verification integration step is ready and the owner is informed. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
 
 ## Agent session protocol
 At the beginning of a future session, inspect repository state and read:

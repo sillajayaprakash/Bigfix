@@ -1,7 +1,7 @@
 # Project Status
 
 **Overall status:** Scoped Phase 1 local implementation; broader planning and design handoff continue.
-**Application implementation:** Phase 1 foundation scaffold committed; authentication flows are not implemented yet.
+**Application implementation:** Phase 1 workspace scaffold and isolated local MongoDB setup are committed; authentication flows are not implemented yet.
 **Current release target:** MVP.  
 **Last updated:** 2026-12-21.
 
@@ -20,13 +20,14 @@
 - MongoDB, Redis/BullMQ, S3, Socket.io, OpenAI.
 
 ## Current phase
-Phase 1 local repository foundation and Register/Login/Logout, including email verification. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
+Phase 1 local repository foundation and Register/Login/Logout, including email verification. The approved MongoDB 9.0.9 replica set is configured on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
 
 ## Completed
 - Initial product concept and stack selected.
 - High-level architecture and MVP boundary documented.
 - AI-agent rules and project-control templates prepared.
 - Current desktop visual direction conditionally approved (DSD-001); prioritized design work plan documented. Design handoff is not complete.
+- Local Phase 1 workspace scaffold and driver pin committed; isolated MongoDB replica set start/status/stop commands verified. Authentication remains pending.
 
 ## Pending before coding
 - Owner review of this blueprint.

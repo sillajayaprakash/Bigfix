@@ -30,12 +30,16 @@ This repository blueprint is the source of truth for product scope, architecture
 
 ## Phase 1 local workspace
 
-Prerequisites: Node.js 24.x and Corepack. The workspace pins pnpm 12.30.1 through Corepack.
+Prerequisites: Node.js 24.x and Corepack. The workspace pins pnpm 12.30.1 through Corepack. Local database setup requires the already-installed MongoDB Server 9.0.9 and `mongosh`.
 
 ```powershell
 corepack pnpm install
+corepack pnpm db:start
+corepack pnpm db:status
 corepack pnpm dev
 ```
+
+BugTrack runs MongoDB as a loopback-only single-node replica set on `127.0.0.1:27018`, using its own data directory under `%LOCALAPPDATA%\BugTrack\MongoDB\9.0.9-rs0`. The existing standalone service on port `27017` is left untouched. The local development URI is `mongodb://127.0.0.1:27018/bugtrack?replicaSet=rs0`. Stop only the BugTrack instance with `corepack pnpm db:stop`.
 
 The API listens at `http://127.0.0.1:4000`; its liveness check is `http://127.0.0.1:4000/health/live`. The web app listens at `http://127.0.0.1:3000`.
 
@@ -48,7 +52,7 @@ corepack pnpm lint
 corepack pnpm build
 ```
 
-Local MongoDB setup and authentication flows are added as their Phase 1 steps are completed. Do not connect this local workspace to Atlas.
+Authentication flows are added as their Phase 1 steps are completed. Do not connect this local workspace to Atlas.
 
 ## Documentation map
 

@@ -22,14 +22,26 @@ Password reset, workspace/project creation, invitations, issue workflows, attach
 ## Suggested sequence
 
 1. DSD-017 security/compatibility recheck completed before implementation. Pin and verify the exact MongoDB driver resolution in the manifest and lockfile.
-2. Start the isolated local MongoDB 9.0.9 single-node replica set; keep the existing standalone service/data untouched.
+2. **Complete:** Start and verify the isolated local MongoDB 9.0.9 single-node replica set; keep the existing standalone service/data untouched.
 3. Establish local environment configuration and install Mailpit only when separately approved/ready. Keep secrets local and out of version control; use demo-only identities/data.
 4. Implement the auth contracts and persistence, preserving required email verification. Queue verification delivery through the MongoDB outbox; the worker can share the API process and must check token expiry before send and when the link is used.
 5. Verify register → captured verification message → verify → login → logout, session revocation, invalid/expired credentials, rate limits, CSRF and cookie behavior, and workspace isolation prerequisites.
 
+## Local database setup
+
+The approved local replica set is configured and verified. From the repository root, use:
+
+```powershell
+corepack pnpm db:start
+corepack pnpm db:status
+corepack pnpm db:stop
+```
+
+The connection string for local development is `mongodb://127.0.0.1:27018/bugtrack?replicaSet=rs0`. The project-specific service uses `%LOCALAPPDATA%\BugTrack\MongoDB\9.0.9-rs0`; the existing standalone MongoDB service/data on `127.0.0.1:27017` remains separate and unchanged. Do not connect to Atlas.
+
 ## Current blockers before completion
 
-- The owner has authorized local Phase 1 implementation and approved the local MongoDB/session choices in DSD-021. Database-backed auth may proceed after the isolated local replica set is configured and verified.
+- The owner has authorized local Phase 1 implementation and approved the local MongoDB/session choices in DSD-021. The isolated local replica set is now configured and verified; database-backed auth may proceed.
 - Mailpit is not installed; full captured-email end-to-end verification is deferred until the owner approves/install timing. The API must surface SMTP delivery failures and must not pretend verification mail was sent.
 - Exact MongoDB driver resolution and application transaction/index behavior must be validated locally; this does not authorize or validate Atlas.
 
