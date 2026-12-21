@@ -1,7 +1,7 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace, isolated MongoDB 9.0.9 replica set on port 27018, auth API/persistence, and browser UI are implemented. Mailpit installation remains deferred; other project phases remain blocked.
+Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace, isolated MongoDB 9.0.9 replica set on port 27018, auth API/persistence, browser UI, and loopback-only Mailpit integration are implemented and verified. Other project phases remain blocked.
 
 ## Latest design planning update
 - Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation outside the authorized local Phase 1 remains blocked.
@@ -44,7 +44,7 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 - **Client candidates:** DSD-017's security/version/compatibility recheck is complete for the local Phase 1 workspace. Mongoose 9.13.6 and driver 7.9.1 are pinned in the manifest/lockfile; workload and Atlas validation remain outstanding. Repeat the check before future implementation if the resolved versions change.
 - **AI execution in the $0 demo:** DSD-018 defers paid OpenAI execution until an owner-approved no-cost provider exists; this is not removal from the MVP. Manual category selection/editing remains fully available. Issue Detail displays a deployment-unavailable message, no fake/sample suggestion or AI action. The disabled provider creates no job, outbox entry, quota use, or pending suggestion.
 - **Queue/worker design:** DSD-020 conditionally approves Atlas Free MongoDB-backed durable polling for job transport only. Worker can run in the API process. Proposed lease/fencing, five total attempts, terminal failure, duplicate-safe handlers, 5-second default polling with idle backoff, and email expiry checks remain to be validated against Atlas Free and DSD-008. Hosting, other Redis uses, Socket.IO adapter, and email provider remain open.
-- **Phase 1 local authentication:** See `../02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`. DSD-021 approves isolated MongoDB 9.0.9 single-node replica set on 127.0.0.1:27018 and 30-minute idle / 7-day absolute sessions with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls. The existing standalone service/data on 127.0.0.1:27017 must remain untouched. Mailpit installation is deferred; hosted email remains out of scope.
+- **Phase 1 local authentication:** See `../02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`. DSD-021 approves isolated MongoDB 9.0.9 single-node replica set on 127.0.0.1:27018 and 30-minute idle / 7-day absolute sessions with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls. The existing standalone service/data on 127.0.0.1:27017 remains untouched. Mailpit v1.35.1 is installed user-locally; loopback-only SMTP, captured-email UI flow, and expiry/reuse rejection passed. Hosted email remains out of scope.
 
 ### Still open before DPLAN-021 can be completed
 - Owner decisions remain for AWS runtime/ALB, Redis uses other than job transport, Socket.IO multi-instance coordination, S3/file storage, and email provider under the $0 ceiling. DSD-018 defers paid OpenAI execution in this demo; a replacement provider remains unapproved.
@@ -68,7 +68,7 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 8. Complete accessibility/keyboard guidance and state/artifact audit (DPLAN-016..DPLAN-018), then owner review and handoff closure (DPLAN-019).
 9. Keep implementation outside the authorized local Phase 1 blocked. Design handoff closure does not authorize other phases.
 
-**Immediate next action:** Obtain owner approval before installing Mailpit, then verify captured-email delivery and the full registration → verification → login → logout flow. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
+**Immediate next action:** Commit the completed local Mailpit integration and report how to start/check/stop local services. Do not start Phase 2, connect to Atlas, or expand beyond Phase 1 without new authorization. DPLAN-021 remains IN_PROGRESS.
 
 ## Agent session protocol
 At the beginning of a future session, inspect repository state and read:

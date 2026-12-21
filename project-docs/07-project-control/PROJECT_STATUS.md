@@ -1,7 +1,7 @@
 # Project Status
 
 **Overall status:** Scoped Phase 1 local implementation; broader planning and design handoff continue.
-**Application implementation:** Phase 1 workspace, isolated local MongoDB setup, authentication API, and local registration/login/verification/logout UI are implemented; captured-email end-to-end verification remains pending.
+**Application implementation:** Phase 1 workspace, isolated local MongoDB setup, authentication API, local registration/login/verification/logout UI, and loopback-only Mailpit v1.35.1 capture are implemented and verified. Captured-email browser flow and expired/reused-link checks passed.
 **Current release target:** MVP.  
 **Last updated:** 2026-12-21.
 
@@ -20,7 +20,7 @@
 - MongoDB, Redis/BullMQ, S3, Socket.io, OpenAI.
 
 ## Current phase
-Phase 1 local repository foundation and Register/Login/Logout, including email verification. The auth API and browser UI are implemented; API tests use the approved MongoDB 9.0.9 replica set on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. Mailpit capture and full email E2E remain pending. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
+Phase 1 local repository foundation and Register/Login/Logout, including email verification. The auth API and browser UI are implemented; API tests use the approved MongoDB 9.0.9 replica set on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. Mailpit v1.35.1 is installed user-locally from its official release, with loopback-only SMTP and UI/API listeners; the actual email browser flow and expiry/reuse rejection are verified. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
 
 ## Completed
 - Initial product concept and stack selected.
@@ -28,7 +28,7 @@ Phase 1 local repository foundation and Register/Login/Logout, including email v
 - AI-agent rules and project-control templates prepared.
 - Current desktop visual direction conditionally approved (DSD-001); prioritized design work plan documented. Design handoff is not complete.
 - Local Phase 1 workspace scaffold and driver pin committed; isolated MongoDB replica set start/status/stop commands verified.
-- Registration, email verification, login/logout, opaque server-managed sessions, CSRF/origin checks, and encrypted verification-email outbox are implemented in the API. SMTP delivery is disabled until Mailpit is installed/configured.
+- Registration, email verification, login/logout, opaque server-managed sessions, CSRF/origin checks, and encrypted verification-email outbox are implemented in the API. SMTP is configured for the local Mailpit capture service.
 - The browser UI is connected to the auth API, including registration, login, verification-link handling, session restoration, and logout. It clearly reports that email delivery is unavailable when loopback SMTP is not configured.
 
 ## Pending before coding
@@ -60,7 +60,7 @@ DSD-018 defers paid OpenAI API execution in the $0 demo until the owner explicit
 
 DSD-019 authorized documentation-only comparison of three $0 job arrangements. DSD-020 conditionally approves MongoDB-backed durable job/outbox polling on Atlas Free for job transport only, with a worker inside the API allowed. The baseline requires leases/fencing, bounded retries, a terminal failed state, duplicate-safe handlers, configurable modest polling, and expiry checks for email/reset links. Proposed values and Atlas feasibility remain to be validated. Hosting, other Redis uses, Socket.IO adapter, and email provider remain undecided; no implementation or resource creation is approved.
 
-The $0 account-email review found Mailpit suitable for local capture. Render Free blocks SMTP ports 25/465/587. Resend's free tier may send through HTTPS but requires a verified domain for arbitrary recipients; no domain/provider is approved. `PHASE_1_LOCAL_AUTH_PLAN.md` covers local Register/Login/Logout only; DSD-021 resolves implementation authorization, MongoDB topology, and session expiry. Mailpit installation is deferred, so captured-email end-to-end verification is still blocked.
+The $0 account-email review found Mailpit suitable for local capture. Render Free blocks SMTP ports 25/465/587. Resend's free tier may send through HTTPS but requires a verified domain for arbitrary recipients; no hosted provider or domain is approved. `PHASE_1_LOCAL_AUTH_PLAN.md` covers local Register/Login/Logout only; DSD-021 resolves implementation authorization, MongoDB topology, and session expiry. Mailpit v1.35.1 is owner-approved and installed user-locally; captured-email browser flow and expiry/reuse rejection are verified.
 
 ## Current blockers
 - Desktop visual direction is conditionally approved; all handoff conditions remain open. Conditional design approval does not authorize implementation.

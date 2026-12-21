@@ -78,3 +78,10 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 ## 2026-12-21 — Local authentication UI
 - Replaced the scaffold landing page with an accessible register/login flow connected to the real API, including verification-link handling, session restoration, CSRF-protected logout, and explicit unavailable-email messaging.
 - Browser-tested registration, verification-link handling, login, and logout against the local API using a temporary demo identity, then removed its MongoDB records. SMTP capture E2E remains pending; Mailpit was not installed.
+
+## 2026-12-21 — Owner-approved local Mailpit integration
+- Installed Mailpit v1.35.1 from the official Windows AMD64 release in the user-local BugTrack tools directory after verifying the published SHA-256; no PATH or system-wide changes.
+- Added a checksum-verifying installer and guarded start/status/stop commands that bind the UI/API and SMTP listeners only to 127.0.0.1.
+- Configured the API example for local SMTP and added an integration assertion that a successfully consumed verification link cannot be reused.
+- Fixed the captured verification URL to open the existing root-page UI instead of a nonexistent route. Verified register → captured email → verification → login → logout in the browser, and rejected both expired and reused links; removed the three temporary accounts and cleared Mailpit's local capture database.
+- Passed API integration tests, typecheck, lint, production build, and the Mailpit lifecycle checks. No Phase 2 work or hosted email integration was started.

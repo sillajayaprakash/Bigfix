@@ -39,7 +39,8 @@ Statuses: `TODO`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`. Only use `DONE`
 | DEV-001 | Create monorepo foundation | DONE | Phase 1 authorization (DSD-021) | Local Phase 1 scaffold and dependency checks committed; DSD-017 recheck recorded, pnpm 12.30.1 enabled via Corepack |
 | DEV-002 | Configure local MongoDB replica set | DONE | DEV-001 | MongoDB 9.0.9 isolated on 127.0.0.1:27018; lifecycle and status verified; existing 27017 standalone left unchanged |
 | DEV-003 | Implement local authentication API | DONE | DEV-002 | Registration, verification tokens/outbox, login/logout, session expiry, CSRF, rate limits; MongoDB-backed integration tests pass |
-| DEV-004 | Connect authentication UI | IN_REVIEW | DEV-003,DPLAN-012 | Register/login/verification/logout UI is connected and browser-checked; owner visual review and captured-email E2E remain pending until Mailpit installation is separately approved |
+| DEV-004 | Connect authentication UI | IN_REVIEW | DEV-003,DPLAN-012 | Register/login/verification/logout UI is connected and captured-email browser E2E passed; owner visual review remains open |
+| DEV-005 | Install and integrate local Mailpit | DONE | DEV-003,DEV-004 | Mailpit v1.35.1 installed from official release; checksum-verified user-local installer, loopback-only lifecycle commands, SMTP configuration, and browser checks for delivered, expired, and reused links are complete |
 
 Update this table after each task. Add rows rather than deleting history; move completed work to a dated archive if the table becomes large.
 

@@ -32,7 +32,7 @@ MongoDB Atlas with Mongoose. Use ObjectId references for independently queried/h
 `_id`, `userId`, unique `tokenHash`, `expiresAt`, `createdAt`. The raw token is stored only as AES-256-GCM encrypted payload in the local email outbox, and is removed from the outbox after delivery.
 
 ### Local Phase 1 outbox behavior
-The local API writes verification email events atomically with user and token creation. The encrypted token payload is retained only while delivery is pending; the worker checks token expiry before sending, uses a 60-second lease, retries SMTP delivery at most five times, and records terminal failure. Mailpit is not installed; without loopback SMTP configuration, events remain pending and the API explicitly reports email delivery as unconfigured.
+The local API writes verification email events atomically with user and token creation. The encrypted token payload is retained only while delivery is pending; the worker checks token expiry before sending, uses a 60-second lease, retries SMTP delivery at most five times, and records terminal failure. Mailpit v1.35.1 is installed user-locally and the API is configured to use its loopback SMTP listener. If Mailpit is stopped, delivery is not confirmed and the outbox retries SMTP delivery.
 
 ### workspaces
 `_id`, `name`, unique `slug`, `ownerId`, `description?`, timestamps.

@@ -124,7 +124,7 @@ export async function dispatchVerificationEmailOnce(
   }
 
   try {
-    const verificationUrl = new URL("/verify-email", webOrigin);
+    const verificationUrl = new URL("/", webOrigin);
     verificationUrl.searchParams.set("token", token);
     await sendEmail({
       to: event.recipient,

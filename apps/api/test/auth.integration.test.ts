@@ -101,6 +101,9 @@ describe("Phase 1 authentication", () => {
     );
     expect(dispatchResult).toBe("sent");
     expect(deliveredText).toContain(verificationToken);
+    expect(deliveredText).toContain(
+      `${WEB_ORIGIN}/?token=${verificationToken}`,
+    );
     const sentEvent = await outbox.findOne({ _id: event!._id });
     expect(sentEvent?.status).toBe("sent");
     expect(sentEvent?.payload).toBeUndefined();
@@ -112,6 +115,15 @@ describe("Phase 1 authentication", () => {
       .send({ token: verificationToken });
     expect(verification.status).toBe(200);
     expect(verification.body.data.emailVerified).toBe(true);
+
+    const reusedVerification = await request(app)
+      .post("/api/v1/auth/verify-email")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: verificationToken });
+    expect(reusedVerification.status).toBe(400);
+    expect(reusedVerification.body.error.code).toBe(
+      "INVALID_OR_EXPIRED_VERIFICATION_TOKEN",
+    );
 
     const login = await request(app)
       .post("/api/v1/auth/login")
