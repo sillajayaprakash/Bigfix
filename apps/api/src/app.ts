@@ -5,6 +5,7 @@ import type { Router } from "express";
 export function createApp(
   authRouter?: Router,
   webOrigin = "http://127.0.0.1:3000",
+  workspaceProjectRouter?: Router,
 ) {
   const app = express();
 
@@ -13,7 +14,7 @@ export function createApp(
     cors({
       origin: webOrigin,
       credentials: true,
-      methods: ["GET", "POST"],
+      methods: ["GET", "POST", "PATCH"],
       allowedHeaders: ["Content-Type", "X-CSRF-Token"],
     }),
   );
@@ -25,6 +26,9 @@ export function createApp(
 
   if (authRouter) {
     app.use("/api/v1/auth", authRouter);
+  }
+  if (workspaceProjectRouter) {
+    app.use("/api/v1", workspaceProjectRouter);
   }
 
   app.use((_request, response) => {

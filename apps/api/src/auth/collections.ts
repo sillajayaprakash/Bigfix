@@ -49,6 +49,44 @@ export interface VerificationEmailOutboxDocument {
   sentAt?: Date;
 }
 
+export type WorkspaceRole =
+  | "ADMIN"
+  | "PROJECT_MANAGER"
+  | "DEVELOPER"
+  | "QA"
+  | "VIEWER";
+
+export interface WorkspaceDocument {
+  _id: ObjectId;
+  name: string;
+  slug: string;
+  ownerId: ObjectId;
+  description?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MembershipDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  userId: ObjectId;
+  role: WorkspaceRole;
+  joinedAt: Date;
+}
+
+export interface ProjectDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  name: string;
+  key: string;
+  normalizedKey: string;
+  description?: string;
+  createdBy: ObjectId;
+  status: "ACTIVE" | "ARCHIVED";
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export async function ensureAuthIndexes(db: Db): Promise<void> {
   await Promise.all([
     db
@@ -96,5 +134,30 @@ export async function ensureAuthIndexes(db: Db): Promise<void> {
         { type: 1, status: 1, leaseExpiresAt: 1 },
         { name: "outbox_dispatch_expired_lease" },
       ),
+  ]);
+}
+
+export async function ensureWorkspaceProjectIndexes(db: Db): Promise<void> {
+  await Promise.all([
+    db.collection<WorkspaceDocument>("workspaces").createIndex(
+      { slug: 1 },
+      { unique: true, name: "workspaces_slug_unique" },
+    ),
+    db.collection<MembershipDocument>("memberships").createIndex(
+      { workspaceId: 1, userId: 1 },
+      { unique: true, name: "memberships_workspace_user_unique" },
+    ),
+    db.collection<MembershipDocument>("memberships").createIndex(
+      { userId: 1, joinedAt: -1 },
+      { name: "memberships_user_joined" },
+    ),
+    db.collection<ProjectDocument>("projects").createIndex(
+      { workspaceId: 1, normalizedKey: 1 },
+      { unique: true, name: "projects_workspace_key_unique" },
+    ),
+    db.collection<ProjectDocument>("projects").createIndex(
+      { workspaceId: 1, updatedAt: -1, _id: 1 },
+      { name: "projects_workspace_updated" },
+    ),
   ]);
 }

@@ -2,7 +2,6 @@ import argon2, { type HashOptions } from "argon2";
 import { type Db, MongoServerError, ObjectId } from "mongodb";
 import {
   Router,
-  type Request,
   type RequestHandler,
   type Response,
 } from "express";
@@ -13,7 +12,17 @@ import {
   verifyEmailSchema,
 } from "@bugtrack/contracts";
 import {
-  constantTimeEqual,
+  clearSessionCookie,
+  createAllowedOrigin,
+  createAuthenticate,
+  getAuthContext,
+  getCookie,
+  requireCsrf,
+  SESSION_COOKIE,
+  SESSION_IDLE_MS,
+  setSessionCookie,
+} from "./middleware.js";
+import {
   createOpaqueToken,
   encryptSecret,
   hashToken,
@@ -25,8 +34,6 @@ import {
   type VerificationTokenDocument,
 } from "./collections.js";
 
-const SESSION_COOKIE = "__Host-bugtrack.sid";
-const SESSION_IDLE_MS = 30 * 60 * 1000;
 const SESSION_ABSOLUTE_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_TOKEN_MS = 24 * 60 * 60 * 1000;
 const ARGON2_OPTIONS: HashOptions = {
@@ -36,15 +43,6 @@ const ARGON2_OPTIONS: HashOptions = {
   parallelism: 1,
   hashLength: 32,
 };
-
-interface AuthContext {
-  user: UserDocument;
-  session: SessionDocument;
-}
-
-interface AuthLocals extends Record<string, unknown> {
-  auth?: AuthContext;
-}
 
 interface AuthRouterOptions {
   encryptionKey: Buffer;
@@ -65,39 +63,6 @@ function sendError(
     success: false,
     message,
     error: { code, ...(details === undefined ? {} : { details }) },
-  });
-}
-
-function getCookie(request: Request, name: string): string | undefined {
-  const cookies = request.headers.cookie?.split(";") ?? [];
-  for (const cookie of cookies) {
-    const separator = cookie.indexOf("=");
-    if (separator < 0 || cookie.slice(0, separator).trim() !== name) {
-      continue;
-    }
-
-    return cookie.slice(separator + 1).trim();
-  }
-  return undefined;
-}
-
-function setSessionCookie(response: Response, token: string, expiresAt: Date) {
-  response.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    expires: expiresAt,
-    maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
-  });
-}
-
-function clearSessionCookie(response: Response): void {
-  response.clearCookie(SESSION_COOKIE, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
   });
 }
 
@@ -139,126 +104,8 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
   const outbox =
     db.collection<VerificationEmailOutboxDocument>("outbox_events");
 
-  const requireAllowedOrigin: RequestHandler = (request, response, next) => {
-    if (request.get("origin") !== expectedOrigin) {
-      sendError(
-        response,
-        403,
-        "ORIGIN_NOT_ALLOWED",
-        "This request origin is not allowed.",
-      );
-      return;
-    }
-    next();
-  };
-
-  const authenticate: RequestHandler<
-    Record<string, never>,
-    unknown,
-    unknown,
-    Record<string, never>,
-    AuthLocals
-  > = async (request, response, next) => {
-    const token = getCookie(request, SESSION_COOKIE);
-    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
-      clearSessionCookie(response);
-      sendError(
-        response,
-        401,
-        "UNAUTHENTICATED",
-        "Authentication is required.",
-      );
-      return;
-    }
-
-    const now = new Date();
-    const session = await sessions.findOne({
-      tokenHash: hashToken(token),
-      expiresAt: { $gt: now },
-      absoluteExpiresAt: { $gt: now },
-    });
-    if (!session) {
-      clearSessionCookie(response);
-      sendError(
-        response,
-        401,
-        "UNAUTHENTICATED",
-        "Authentication is required.",
-      );
-      return;
-    }
-
-    const user = await users.findOne({
-      _id: session.userId,
-      isActive: true,
-    });
-    if (!user) {
-      await sessions.deleteOne({ _id: session._id });
-      clearSessionCookie(response);
-      sendError(
-        response,
-        401,
-        "UNAUTHENTICATED",
-        "Authentication is required.",
-      );
-      return;
-    }
-
-    const expiresAt = new Date(
-      Math.min(
-        now.getTime() + SESSION_IDLE_MS,
-        session.absoluteExpiresAt.getTime(),
-      ),
-    );
-    const refreshed = await sessions.updateOne(
-      {
-        _id: session._id,
-        expiresAt: { $gt: now },
-        absoluteExpiresAt: { $gt: now },
-      },
-      { $set: { expiresAt, lastUsedAt: now } },
-    );
-    if (refreshed.matchedCount !== 1) {
-      clearSessionCookie(response);
-      sendError(
-        response,
-        401,
-        "UNAUTHENTICATED",
-        "Authentication is required.",
-      );
-      return;
-    }
-
-    session.expiresAt = expiresAt;
-    setSessionCookie(response, token, expiresAt);
-    response.locals.auth = { user, session };
-    next();
-  };
-
-  const requireCsrf: RequestHandler<
-    Record<string, never>,
-    unknown,
-    unknown,
-    Record<string, never>,
-    AuthLocals
-  > = (request, response, next) => {
-    const auth = response.locals.auth;
-    const providedToken = request.get("x-csrf-token");
-    if (
-      !auth ||
-      !providedToken ||
-      !constantTimeEqual(providedToken, auth.session.csrfToken)
-    ) {
-      sendError(
-        response,
-        403,
-        "CSRF_VALIDATION_FAILED",
-        "CSRF validation failed.",
-      );
-      return;
-    }
-    next();
-  };
+  const requireAllowedOrigin = createAllowedOrigin(expectedOrigin);
+  const authenticate = createAuthenticate(db);
 
   router.use(requireAllowedOrigin);
 
@@ -506,7 +353,7 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
   );
 
   router.get("/me", authenticate, (_request, response) => {
-    const auth = response.locals.auth;
+    const auth = getAuthContext(response);
     if (!auth) {
       sendError(
         response,
@@ -539,7 +386,7 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
     authenticate,
     requireCsrf,
     async (_request, response) => {
-      const auth = response.locals.auth;
+      const auth = getAuthContext(response);
       if (!auth) {
         sendError(
           response,
