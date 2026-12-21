@@ -1,6 +1,23 @@
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   font-family: Arial, Helvetica, sans-serif;
+
+  --canvas-outer: #0d0e14;
+  --canvas-content: #121319;
+  --surface-card: #1b1b22;
+  --surface-raised: #1f1f26;
+  --border-default: #454652;
+  --text-primary: #e4e1eb;
+  --text-secondary: #c6c5d5;
+  --action-primary: #5e6ad2;
+  --action-primary-hover: #4f59b3;
+  --action-text: #fdfaff;
+  --link-text: #a5aeff;
+  --focus-ring: #fdfaff;
+  --info-surface: #182034;
+  --info-border: #3d4f77;
+  --danger-surface: #93000a;
+  --danger-text: #ffb4ab;
 }
 
 * {
@@ -10,8 +27,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #f7f8fa;
-  color: #172033;
+  background: var(--canvas-outer);
+  color: var(--text-primary);
 }
 
 .auth-shell {
@@ -22,17 +39,17 @@ body {
   padding: 2rem 1rem;
   place-items: center;
   background:
-    radial-gradient(ellipse at 50% 0, rgb(219 234 254 / 65%), transparent 58%),
-    #f7f8fa;
+    radial-gradient(ellipse at 50% 0, rgb(94 106 210 / 16%), transparent 58%),
+    var(--canvas-outer);
 }
 
 .auth-card {
   width: min(100%, 28rem);
   padding: 2.5rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-default);
   border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 1.5rem 4rem rgb(15 23 42 / 9%);
+  background: var(--surface-card);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 28%);
 }
 
 .brand-mark {
@@ -40,8 +57,8 @@ body {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 0.8rem;
-  background: #1d4ed8;
-  color: #fff;
+  background: var(--action-primary);
+  color: var(--action-text);
   font-size: 1.4rem;
   font-weight: 700;
   place-items: center;
@@ -49,7 +66,7 @@ body {
 
 .eyebrow {
   margin: 1.5rem 0 0.5rem;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -57,14 +74,14 @@ body {
 
 .auth-card h1 {
   margin: 0;
-  color: #172033;
+  color: var(--text-primary);
   font-size: clamp(1.7rem, 5vw, 2rem);
   letter-spacing: -0.035em;
 }
 
 .intro-copy,
 .muted-copy {
-  color: #475569;
+  color: var(--text-secondary);
   line-height: 1.55;
 }
 
@@ -80,7 +97,7 @@ body {
 .auth-form label {
   display: grid;
   gap: 0.45rem;
-  color: #263248;
+  color: var(--text-primary);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -89,22 +106,24 @@ body {
   width: 100%;
   min-height: 2.9rem;
   padding: 0.7rem 0.8rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-default);
   border-radius: 0.55rem;
-  background: #fff;
-  color: #172033;
+  background: var(--canvas-content);
+  color: var(--text-primary);
   font: inherit;
 }
 
-.auth-form input:focus-visible,
-.mode-switch button:focus-visible,
-.primary-button:focus-visible {
-  outline: 3px solid #93c5fd;
-  outline-offset: 2px;
+.auth-form input::placeholder {
+  color: var(--text-secondary);
+}
+
+.auth-shell :focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 .field-hint {
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 400;
 }
@@ -114,25 +133,26 @@ body {
   padding: 0.7rem 1rem;
   border: 0;
   border-radius: 0.55rem;
-  background: #1d4ed8;
-  color: #fff;
+  background: var(--action-primary);
+  color: var(--action-text);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
 }
 
 .primary-button:hover:not(:disabled) {
-  background: #1e40af;
+  background: var(--action-primary-hover);
 }
 
 .primary-button:disabled {
+  background: var(--border-default);
+  color: var(--text-primary);
   cursor: wait;
-  opacity: 0.7;
 }
 
 .mode-switch {
   margin: 1.5rem 0 0;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 0.9rem;
   text-align: center;
 }
@@ -141,7 +161,7 @@ body {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #1d4ed8;
+  color: var(--link-text);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -152,18 +172,18 @@ body {
 .notice {
   margin: 0;
   padding: 0.8rem 0.9rem;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--info-border);
   border-radius: 0.55rem;
-  background: #eff6ff;
-  color: #1e3a8a;
+  background: var(--info-surface);
+  color: var(--text-secondary);
   font-size: 0.9rem;
   line-height: 1.45;
 }
 
 .error-notice {
-  border-color: #fecaca;
-  background: #fef2f2;
-  color: #991b1b;
+  border-color: var(--danger-text);
+  background: var(--danger-surface);
+  color: var(--danger-text);
 }
 
 .signed-in-panel {
