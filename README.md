@@ -57,7 +57,9 @@ corepack pnpm lint
 corepack pnpm build
 ```
 
-Authentication flows are added as their Phase 1 steps are completed. Do not connect this local workspace to Atlas.
+The API integration tests require the local database to be running with `corepack pnpm db:start`; they use a temporary, uniquely named test database and drop it after the run.
+
+The local UI supports registration, email verification, login, current-session restoration, and logout. Do not connect this local workspace to Atlas.
 
 ## Documentation map
 

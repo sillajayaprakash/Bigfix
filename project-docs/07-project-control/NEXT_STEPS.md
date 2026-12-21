@@ -1,7 +1,7 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace, isolated MongoDB 9.0.9 replica set on port 27018, and auth API/persistence are implemented and verified. Next: connect the registration/login UI to the API. Mailpit installation remains deferred until the owner is informed; other project phases remain blocked.
+Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace, isolated MongoDB 9.0.9 replica set on port 27018, auth API/persistence, and browser UI are implemented. Mailpit installation remains deferred; other project phases remain blocked.
 
 ## Latest design planning update
 - Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation outside the authorized local Phase 1 remains blocked.
@@ -68,7 +68,7 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 8. Complete accessibility/keyboard guidance and state/artifact audit (DPLAN-016..DPLAN-018), then owner review and handoff closure (DPLAN-019).
 9. Keep implementation outside the authorized local Phase 1 blocked. Design handoff closure does not authorize other phases.
 
-**Immediate next action:** Implement and test the registration/login/verification UI against the local auth API. The API is ready for Mailpit integration, but Mailpit is not installed; inform the owner before any system-software installation. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
+**Immediate next action:** Obtain owner approval before installing Mailpit, then verify captured-email delivery and the full registration → verification → login → logout flow. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
 
 ## Agent session protocol
 At the beginning of a future session, inspect repository state and read:

@@ -278,6 +278,9 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
         return;
       }
 
+      const registrationMessage = options.emailDeliveryConfigured
+        ? "Registration accepted. If this address is eligible, verification instructions are queued; delivery is not confirmed yet."
+        : "Registration accepted. If this address is eligible, local email delivery must be configured before verification can proceed.";
       const now = new Date();
       const rawToken = createOpaqueToken();
       const user: UserDocument = {
@@ -326,8 +329,7 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
         ) {
           response.status(201).json({
             success: true,
-            message:
-              "Registration accepted. If this address is eligible, verification instructions will be provided.",
+            message: registrationMessage,
             data: {
               emailDeliveryConfigured: options.emailDeliveryConfigured,
             },
@@ -341,8 +343,7 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
 
       response.status(201).json({
         success: true,
-        message:
-          "Registration accepted. If this address is eligible, verification instructions will be provided.",
+        message: registrationMessage,
         data: {
           emailDeliveryConfigured: options.emailDeliveryConfigured,
         },

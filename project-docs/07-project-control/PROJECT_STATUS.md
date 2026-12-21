@@ -1,7 +1,7 @@
 # Project Status
 
 **Overall status:** Scoped Phase 1 local implementation; broader planning and design handoff continue.
-**Application implementation:** Phase 1 workspace, isolated local MongoDB setup, and authentication API are implemented; the registration/login UI and captured-email verification remain pending.
+**Application implementation:** Phase 1 workspace, isolated local MongoDB setup, authentication API, and local registration/login/verification/logout UI are implemented; captured-email end-to-end verification remains pending.
 **Current release target:** MVP.  
 **Last updated:** 2026-12-21.
 
@@ -20,7 +20,7 @@
 - MongoDB, Redis/BullMQ, S3, Socket.io, OpenAI.
 
 ## Current phase
-Phase 1 local repository foundation and Register/Login/Logout, including email verification. The auth API is implemented and tested against the approved MongoDB 9.0.9 replica set on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. Registration/login UI and Mailpit capture remain pending. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
+Phase 1 local repository foundation and Register/Login/Logout, including email verification. The auth API and browser UI are implemented; API tests use the approved MongoDB 9.0.9 replica set on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. Mailpit capture and full email E2E remain pending. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
 
 ## Completed
 - Initial product concept and stack selected.
@@ -29,6 +29,7 @@ Phase 1 local repository foundation and Register/Login/Logout, including email v
 - Current desktop visual direction conditionally approved (DSD-001); prioritized design work plan documented. Design handoff is not complete.
 - Local Phase 1 workspace scaffold and driver pin committed; isolated MongoDB replica set start/status/stop commands verified.
 - Registration, email verification, login/logout, opaque server-managed sessions, CSRF/origin checks, and encrypted verification-email outbox are implemented in the API. SMTP delivery is disabled until Mailpit is installed/configured.
+- The browser UI is connected to the auth API, including registration, login, verification-link handling, session restoration, and logout. It clearly reports that email delivery is unavailable when loopback SMTP is not configured.
 
 ## Pending before coding
 - Owner review of this blueprint.

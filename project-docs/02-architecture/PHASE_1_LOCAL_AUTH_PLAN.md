@@ -25,7 +25,7 @@ Password reset, workspace/project creation, invitations, issue workflows, attach
 2. **Complete:** Start and verify the isolated local MongoDB 9.0.9 single-node replica set; keep the existing standalone service/data untouched.
 3. Establish local environment configuration and install Mailpit only when separately approved/ready. Keep secrets local and out of version control; use demo-only identities/data.
 4. **API complete:** Implement the auth contracts and persistence, preserving required email verification. Queue verification delivery through the MongoDB outbox; the API-process worker checks token expiry before send and when the link is used.
-5. Verify register → captured verification message → verify → login → logout, session revocation, invalid/expired credentials, rate limits, CSRF and cookie behavior, and workspace isolation prerequisites.
+5. **Partially complete:** Verify register → verification → login → logout, session revocation, invalid/expired credentials, rate limits, CSRF and cookie behavior. Captured-email end-to-end verification remains pending until Mailpit is installed.
 
 ## Local database setup
 
@@ -41,7 +41,7 @@ The connection string for local development is `mongodb://127.0.0.1:27018/bugtra
 
 ## Current blockers before completion
 
-- The owner has authorized local Phase 1 implementation and approved the local MongoDB/session choices in DSD-021. The isolated local replica set and authentication API are implemented and verified; the registration/login UI remains pending.
+- The owner has authorized local Phase 1 implementation and approved the local MongoDB/session choices in DSD-021. The isolated local replica set, authentication API, and local browser UI are implemented and verified.
 - Mailpit is not installed; full captured-email end-to-end verification is deferred until the owner approves/install timing. The API must surface SMTP delivery failures and must not pretend verification mail was sent.
 - Local MongoDB transactions, authentication indexes, token expiry, sessions, CSRF, and outbox behavior pass integration tests. This does not authorize or validate Atlas.
 

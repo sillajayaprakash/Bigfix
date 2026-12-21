@@ -74,3 +74,7 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 - Added loopback SMTP dispatch with expiring leases, up to five retries, explicit terminal failures, and no claim of delivery when SMTP is unavailable.
 - Added login/logout/current-user routes with opaque hashed session tokens, 30-minute sliding idle expiry capped at seven days, Secure/HttpOnly/SameSite=Lax cookies, authentication rotation, CSRF/origin validation, and rate limits.
 - Added local environment example and API/schema documentation. MongoDB-backed API integration tests cover registration privacy, verification, session rotation/revocation/expiry, CSRF, origin validation, outbox delivery, and SMTP retry behavior. UI and Mailpit capture remain pending.
+
+## 2026-12-21 — Local authentication UI
+- Replaced the scaffold landing page with an accessible register/login flow connected to the real API, including verification-link handling, session restoration, CSRF-protected logout, and explicit unavailable-email messaging.
+- Browser-tested registration, verification-link handling, login, and logout against the local API using a temporary demo identity, then removed its MongoDB records. SMTP capture E2E remains pending; Mailpit was not installed.
