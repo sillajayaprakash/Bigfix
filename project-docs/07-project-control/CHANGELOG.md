@@ -68,3 +68,9 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 - Added guarded `db:start`, `db:status`, and `db:stop` commands for the approved isolated MongoDB 9.0.9 replica set on `127.0.0.1:27018`, with its own local data directory.
 - Fixed mongosh argument quoting for replica-set initialization and used a graceful MongoDB shutdown; confirmed the existing standalone service on `127.0.0.1:27017` remained unchanged.
 - Documented the local development URI and lifecycle commands. Verified start, status, graceful stop, restart, and status; authentication remains pending.
+
+## 2026-12-21 — Local authentication API
+- Added MongoDB-backed registration and one-time email verification with Argon2id password hashes, unique/indexed user data, 24-hour hashed verification tokens, and an AES-256-GCM encrypted transactional email outbox.
+- Added loopback SMTP dispatch with expiring leases, up to five retries, explicit terminal failures, and no claim of delivery when SMTP is unavailable.
+- Added login/logout/current-user routes with opaque hashed session tokens, 30-minute sliding idle expiry capped at seven days, Secure/HttpOnly/SameSite=Lax cookies, authentication rotation, CSRF/origin validation, and rate limits.
+- Added local environment example and API/schema documentation. MongoDB-backed API integration tests cover registration privacy, verification, session rotation/revocation/expiry, CSRF, origin validation, outbox delivery, and SMTP retry behavior. UI and Mailpit capture remain pending.

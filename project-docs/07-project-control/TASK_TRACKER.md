@@ -38,6 +38,8 @@ Statuses: `TODO`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`. Only use `DONE`
 | PLAN-001 | Break MVP roadmap into implementation tickets | TODO | DOC-002,DOC-003,DES-006 | Add estimates/dependencies |
 | DEV-001 | Create monorepo foundation | DONE | Phase 1 authorization (DSD-021) | Local Phase 1 scaffold and dependency checks committed; DSD-017 recheck recorded, pnpm 12.30.1 enabled via Corepack |
 | DEV-002 | Configure local MongoDB replica set | DONE | DEV-001 | MongoDB 9.0.9 isolated on 127.0.0.1:27018; lifecycle and status verified; existing 27017 standalone left unchanged |
+| DEV-003 | Implement local authentication API | DONE | DEV-002 | Registration, verification tokens/outbox, login/logout, session expiry, CSRF, rate limits; MongoDB-backed integration tests pass |
+| DEV-004 | Connect authentication UI | TODO | DEV-003,DPLAN-012 | Register/login/verification/logout UI; captured-email E2E remains pending until Mailpit installation is separately approved |
 
 Update this table after each task. Add rows rather than deleting history; move completed work to a dated archive if the table becomes large.
 

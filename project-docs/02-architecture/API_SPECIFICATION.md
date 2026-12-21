@@ -35,6 +35,16 @@ Base path: `/api/v1`. JSON request/response bodies unless specified. All protect
 - `POST /auth/reset-password`
 - `POST /auth/verify-email`
 
+### Local Phase 1 authentication behavior
+
+- `POST /auth/register` accepts `{ name, email, password }`. Email is trimmed and lowercased; passwords must be 12–128 characters. User, hashed 24-hour verification token, and encrypted verification-email outbox event are persisted in one MongoDB transaction. Duplicate addresses receive the same generic response as new registrations.
+- `POST /auth/verify-email` accepts `{ token }`; the 43-character opaque token is one-time-use and expiry is checked in application code as well as by the TTL index.
+- `POST /auth/login` accepts `{ email, password }`, requires an active verified account, and applies an IP-based rate limit. Successful authentication rotates any existing session and returns a CSRF token.
+- `GET /auth/me` returns the current user and CSRF token. Authenticated activity slides the 30-minute idle expiry but never extends the seven-day absolute expiry.
+- `POST /auth/logout` requires the exact configured `Origin`, a valid session cookie, and the matching `X-CSRF-Token`; it revokes the server-side session.
+- The session cookie is `__Host-bugtrack.sid` with `HttpOnly`, `Secure`, `SameSite=Lax`, and `Path=/`; raw session tokens are never stored in MongoDB. Auth state-changing requests reject foreign or missing origins.
+- If loopback SMTP is not configured, registration reports that delivery is unconfigured; the API does not claim that a message was sent. SMTP delivery failures are logged without message contents and recorded for bounded retry.
+
 ## Workspaces and membership
 - `POST /workspaces`
 - `GET /workspaces`

@@ -16,8 +16,9 @@ MongoDB Atlas with Mongoose. Use ObjectId references for independently queried/h
 11. `activities`
 12. `labels`
 13. `ai_suggestions` *(proposed; not approved)*
-14. `outbox_events` *(proposed storage for reliable job/event dispatch; not approved)*
+14. `outbox_events` *(local verification-email dispatch is implemented for Phase 1; other uses remain conditional)*
 15. `api_idempotency_records` *(DSD-010/011 conditional contract; database feasibility and implementation unapproved)*
+16. `verification_tokens` *(hashed, one-time email-verification tokens)*
 
 ## Key fields
 
@@ -25,7 +26,13 @@ MongoDB Atlas with Mongoose. Use ObjectId references for independently queried/h
 `_id`, `name`, normalized unique `email`, `passwordHash`, `avatarUrl?`, `isEmailVerified`, `isActive`, timestamps.
 
 ### sessions
-`_id`, `userId`, unique `tokenHash`, `expiresAt`, `lastUsedAt?`, `createdAt`. TTL index on expiry; validate expiry in application logic too.
+`_id`, `userId`, unique `tokenHash`, `csrfToken`, `expiresAt`, `absoluteExpiresAt`, `lastUsedAt`, `createdAt`. TTL indexes on both expiry dates; validate expiry in application logic too. The raw session token is never stored.
+
+### verification_tokens
+`_id`, `userId`, unique `tokenHash`, `expiresAt`, `createdAt`. The raw token is stored only as AES-256-GCM encrypted payload in the local email outbox, and is removed from the outbox after delivery.
+
+### Local Phase 1 outbox behavior
+The local API writes verification email events atomically with user and token creation. The encrypted token payload is retained only while delivery is pending; the worker checks token expiry before sending, uses a 60-second lease, retries SMTP delivery at most five times, and records terminal failure. Mailpit is not installed; without loopback SMTP configuration, events remain pending and the API explicitly reports email delivery as unconfigured.
 
 ### workspaces
 `_id`, `name`, unique `slug`, `ownerId`, `description?`, timestamps.

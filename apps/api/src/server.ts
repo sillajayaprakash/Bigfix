@@ -1,8 +1,69 @@
 import "dotenv/config";
-import { app } from "./app.js";
+import { createApp } from "./app.js";
+import { ensureAuthIndexes } from "./auth/collections.js";
+import { createAuthRouter } from "./auth/router.js";
+import {
+  parseSmtpConfiguration,
+  startVerificationEmailWorker,
+} from "./auth/outbox.js";
+import { loadEncryptionKey } from "./auth/crypto.js";
+import { connectDatabase } from "./database.js";
 
-const port = Number(process.env.API_PORT ?? 4000);
+async function startServer(): Promise<void> {
+  const port = Number(process.env.API_PORT ?? 4000);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error("API_PORT must be an integer from 1 through 65535.");
+  }
 
-app.listen(port, "127.0.0.1", () => {
-  console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
+  const configuredWebOrigin = new URL(
+    process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
+  );
+  if (
+    configuredWebOrigin.pathname !== "/" ||
+    configuredWebOrigin.search ||
+    configuredWebOrigin.hash ||
+    configuredWebOrigin.username ||
+    configuredWebOrigin.password
+  ) {
+    throw new Error(
+      "WEB_ORIGIN must be an origin without a path or credentials.",
+    );
+  }
+  const webOrigin = configuredWebOrigin.origin;
+  const encryptionKey = loadEncryptionKey();
+  const smtp = parseSmtpConfiguration();
+  const { client, db } = await connectDatabase();
+  await ensureAuthIndexes(db);
+
+  const authRouter = createAuthRouter(db, {
+    encryptionKey,
+    webOrigin,
+    emailDeliveryConfigured: Boolean(smtp.host),
+  });
+  const stopEmailWorker = startVerificationEmailWorker(
+    db,
+    encryptionKey,
+    webOrigin,
+    smtp,
+  );
+  const app = createApp(authRouter, webOrigin);
+  const server = app.listen(port, "127.0.0.1", () => {
+    console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
+  });
+
+  const shutdown = (): void => {
+    stopEmailWorker();
+    server.close(() => {
+      void client.close();
+    });
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+}
+
+void startServer().catch((error: unknown) => {
+  console.error("API startup failed", {
+    errorType: error instanceof Error ? error.name : "UnknownStartupError",
+  });
+  process.exitCode = 1;
 });
