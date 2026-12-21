@@ -35,16 +35,16 @@ MongoDB Atlas with Mongoose. Use ObjectId references for independently queried/h
 The local API writes verification email events atomically with user and token creation. The encrypted token payload is retained only while delivery is pending; the worker checks token expiry before sending, uses a 60-second lease, retries SMTP delivery at most five times, and records terminal failure. Mailpit v1.35.1 is installed user-locally and the API is configured to use its loopback SMTP listener. If Mailpit is stopped, delivery is not confirmed and the outbox retries SMTP delivery.
 
 ### workspaces
-`_id`, `name`, unique `slug`, `ownerId`, `description?`, timestamps.
+`_id`, `name`, globally unique `slug`, `ownerId` (creator/provenance only), `description?`, timestamps. Local Phase 3 slug values are lowercase letters/digits/hyphens and 3–40 characters; collision retries use a safe random suffix. Workspace creation and the creator's `ADMIN` membership are committed in one transaction.
 
 ### memberships
-`_id`, `workspaceId`, `userId`, `role` (`ADMIN | PROJECT_MANAGER | DEVELOPER | QA | VIEWER`), `joinedAt`. Unique compound index `(workspaceId, userId)`.
+`_id`, `workspaceId`, `userId`, `role` (`ADMIN | PROJECT_MANAGER | DEVELOPER | QA | VIEWER`), `joinedAt`. Unique compound index `(workspaceId, userId)`; local lookup index `(userId, joinedAt desc)`. This is the sole source of workspace/project authorization. Invitation and membership-management collections/routes are not implemented in Phase 3.
 
 ### invitations
 `_id`, `workspaceId`, normalized `email`, `role`, `tokenHash`, `invitedBy`, `expiresAt`, `acceptedAt?`, timestamps. Do not store raw invitation tokens.
 
 ### projects
-`_id`, `workspaceId`, `name`, `key`, `description?`, `createdBy`, `status` (`ACTIVE | ARCHIVED`), timestamps. Unique `(workspaceId, normalizedKey)`.
+`_id`, `workspaceId`, `name`, `key`, `normalizedKey`, `description?`, `createdBy` (creator/provenance only), `status` (`ACTIVE | ARCHIVED`), timestamps. Key must match `^[A-Z][A-Z0-9]{1,9}$`; unique `(workspaceId, normalizedKey)`. Local project indexes also support workspace-scoped updated-time listing. Archive replaces hard deletion in this scope.
 
 ### issues
 `_id`, `workspaceId`, `projectId`, `issueKey`, `title`, `description`, `type` (`BUG | TASK | FEATURE`), `category` (required DSD-006 enum, separate from type), `categoryRevision` (nonnegative integer, increments only on category change), `status`, `priority` (`LOW | MEDIUM | HIGH | CRITICAL`), `severity` (`TRIVIAL | MINOR | MAJOR | CRITICAL | BLOCKER`), `reporterId`, `assigneeId?`, `labelIds[]`, `reproductionSteps[]?`, `expectedResult?`, `actualResult?`, `environment?`, `dueDate?`, `archivedAt?`, timestamps. Unique `(projectId, issueKey)` and indexes for project/status/priority/assignee/createdAt. Enum values are listed below and approved; schema/migration implementation is not authorized.

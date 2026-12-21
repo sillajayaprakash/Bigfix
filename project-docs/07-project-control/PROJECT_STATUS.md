@@ -1,11 +1,11 @@
 # Project Status
 
-**Overall status:** Scoped Phase 1 local implementation; broader planning and design handoff continue.
-**Application implementation:** Phase 1 workspace, isolated local MongoDB setup, authentication API, local registration/login/verification/logout UI, and loopback-only Mailpit v1.35.1 capture are implemented and verified. Captured-email browser flow and expired/reused-link checks passed.
+**Overall status:** The specifically authorized local Phase 3 workspace/project slice is implemented and verified; broader planning and design handoff continue.
+**Application implementation:** Earlier local setup/authentication work and the Phase 3 workspace/project API, membership isolation, responsive UI, and dark auth-screen restyle are committed. The Mailpit captured-email browser flow and expired/reused-link checks passed; workspace/project API role/isolation tests and browser flows passed.
 **Current release target:** MVP.  
 **Last updated:** 2026-12-21.
 
-**Design decision:** Current desktop visual direction conditionally approved (DSD-001); design handoff is incomplete. Implementation outside the explicitly authorized local Phase 1 remains blocked.
+**Design decision:** Current desktop visual direction conditionally approved (DSD-001); design handoff is incomplete. The new responsive dark screens are a simple local implementation where designs were missing, not completion of the design handoff. Work beyond the expressly authorized Phase 3 workspace/project scope remains blocked.
 
 **AI/category decisions:** DSD-002..DSD-011 retain optional async categorization, persist-before-enqueue, required controlled category, Issue Detail persisted state with realtime invalidation/refetch, issue-edit permission for accept/dismiss/regenerate, same-generation retries, and explicit user-triggered regeneration. PENDING/AVAILABLE block regeneration; ACCEPTED/DISMISSED/FAILED permit it; archived issues are read-only for AI categorization and reject regeneration/replay. DSD-010/011 conditionally approve API/idempotency direction and server-side quotas. DSD-012 approves Node.js 24 LTS runtime baseline only. DSD-014 sets $0/month for development and production, including compute, storage, backups, and data transfer; no paid services, paid overages, or time-limited credits. DSD-013's M10 baseline is superseded on cost; Flex is excluded. DSD-015 classifies the $0 deployment as demo/portfolio only, prohibits production availability/RPO/RTO guarantees, limits use to non-sensitive demo data, and preserves all security, authentication, and workspace-isolation requirements. DSD-016 conditionally approves Atlas Free as the demo/portfolio database design baseline; transaction/index feasibility remains unverified. Atlas manages Free MongoDB version and FCV, so 8.0/FCV 8.0 cannot be pinned as owner-controlled. DSD-017 keeps Mongoose 9.13.6 and driver 7.9.1+ within 7.9.x as conditional candidates with mandatory pre-implementation checks. DSD-018 defers paid OpenAI execution only in the $0 demo; AI remains an MVP requirement. Manual category selection/editing works without AI. With no provider enabled, Issue Detail explains AI is unavailable, shows no fake suggestion/actions, and no AI job/outbox/quota/pending record is created. No replacement provider is approved. DSD-019 records the official-source queue/worker evaluation. DSD-020 conditionally approves MongoDB-backed durable job/outbox polling on Atlas Free for job transport only, with worker allowed inside the API process. Hosting, other Redis uses, Socket.IO adapter, and email provider remain undecided; implementation/resource creation is not authorized. The proposed lease/retry/poll values, technical feasibility, dependency resolution, remaining cloud conflicts, and retention conditions stay open. The email research and Phase 1 plan are documented in `ZERO_COST_QUEUE_WORKER_EVALUATION.md` and `PHASE_1_LOCAL_AUTH_PLAN.md`. DPLAN-021 is IN_PROGRESS.
 
@@ -20,7 +20,7 @@
 - MongoDB, Redis/BullMQ, S3, Socket.io, OpenAI.
 
 ## Current phase
-Phase 1 local repository foundation and Register/Login/Logout, including email verification. The auth API and browser UI are implemented; API tests use the approved MongoDB 9.0.9 replica set on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. Mailpit v1.35.1 is installed user-locally from its official release, with loopback-only SMTP and UI/API listeners; the actual email browser flow and expiry/reuse rejection are verified. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
+The authorized implementation slice is Phase 3 — workspaces and projects: workspace creation/listing/settings, creator membership and role-based access, project create/list/read/update/archive, workspace isolation, responsive screens, and the auth-only dark restyle. The API and browser flows are verified. Earlier local authentication uses the approved MongoDB 9.0.9 replica set on `127.0.0.1:27018`; the existing standalone on port `27017` is unchanged. Mailpit v1.35.1 remains user-local and loopback-only; captured-email verification and expiry/reuse rejection passed. Only Phase 3 workspace/project roadmap items are marked complete here; invitations and every other roadmap item remain unchanged. DPLAN-021 remains IN_PROGRESS.
 
 ## Completed
 - Initial product concept and stack selected.
@@ -30,8 +30,11 @@ Phase 1 local repository foundation and Register/Login/Logout, including email v
 - Local Phase 1 workspace scaffold and driver pin committed; isolated MongoDB replica set start/status/stop commands verified.
 - Registration, email verification, login/logout, opaque server-managed sessions, CSRF/origin checks, and encrypted verification-email outbox are implemented in the API. SMTP is configured for the local Mailpit capture service.
 - The browser UI is connected to the auth API, including registration, login, verification-link handling, session restoration, and logout. It clearly reports that email delivery is unavailable when loopback SMTP is not configured.
+- Phase 3 workspace/project API is implemented with globally unique safe slugs, creator-only `ownerId`, membership-authoritative permissions, per-workspace project keys, and concealed 404 responses for non-members. Seeded-role and cross-workspace tests pass.
+- The signed-in UI now provides responsive workspace selection/creation/settings and project list/detail/create/edit/archive screens; the Phase 1 auth screen uses the shared dark palette without changing auth behavior.
+- Phase 3 API tests, API/web typechecks, API build, web production build, browser CRUD/archive flows, keyboard focus, and narrow-screen overflow checks passed. Commits: `51507ba`, `84ce0cf`, `486ce01`, and `312a8ce`.
 
-## Pending before coding
+## Open blockers and deferred scope
 - Owner review of this blueprint.
 - Detailed final database/API contracts.
 - All outstanding conditions in `project-docs/03-design/DESIGN_REVIEW_REPORT.md`: eight-screen tablet/mobile designs, missing documented screens, states, interaction/API mapping, design tokens/components, accessibility/keyboard specification, source references, and final owner review. Track work in `project-docs/03-design/STITCH_DESIGN_WORK_PLAN.md`.
@@ -44,7 +47,7 @@ Phase 1 local repository foundation and Register/Login/Logout, including email v
 - Stitch project/session access and export capability to produce and inspect the required tablet/mobile PNGs.
 - Design tokens and interaction states.
 - Task breakdown and dependencies.
-- Phase 1 local implementation is authorized under DSD-021. All other phases, Atlas/cloud resources, paid services, and deployment remain unauthorized.
+- DSD-021 continues to authorize the existing local Phase 1 setup/authentication. The separate current authorization covers only the Phase 3 workspace/project slice. Invitations/member management, all other roadmap work, Atlas/cloud resources, paid services, and deployment remain unauthorized; no other roadmap phase is marked complete here.
 
 ## DPLAN-021 runtime, Atlas, cost, and classification decisions (DSD-012/DSD-017)
 

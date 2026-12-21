@@ -24,6 +24,9 @@
 ## Rules
 - Membership is unique per `(workspaceId, userId)`.
 - Roles are scoped to a workspace; do not assume a global role.
+- For the implemented Phase 3 workspace/project slice, membership grants project read access; `ADMIN` and `PROJECT_MANAGER` can create, edit, and archive projects; only `ADMIN` can update workspace settings. `DEVELOPER`, `QA`, and `VIEWER` are read-only for workspace/project operations. Issue permissions above describe the later issue feature and are not implemented by this slice.
+- Workspace and project access is membership-based. `ownerId`/`createdBy` are provenance fields, not permission grants. Non-members receive `404` for both missing and existing workspace/project IDs.
+- Invitations and member-management endpoints are not implemented; a newly created workspace has only its creator's initial `ADMIN` membership.
 - Project access must be checked in addition to workspace membership if project-level visibility is introduced.
 - Backend authorization is authoritative. Hiding a frontend button is not authorization.
 - Deny by default.

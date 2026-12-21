@@ -1,10 +1,17 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. The workspace, isolated MongoDB 9.0.9 replica set on port 27018, auth API/persistence, browser UI, and loopback-only Mailpit integration are implemented and verified. Other project phases remain blocked.
+The earlier Phase 1 local setup/authentication work remains documented under DSD-021. The owner separately authorized only Phase 3 — workspaces and projects — for this implementation step. Its API, role/isolation tests, responsive UI, and browser flows are complete. No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+
+## Latest implementation update — Phase 3 workspaces and projects
+- Added workspace, membership, and project collections/indexes and authenticated routes. Membership alone authorizes workspace/project access; non-members receive the same 404 behavior as missing IDs. Creator membership is transactional; slug and project-key constraints are enforced.
+- Added seeded `PROJECT_MANAGER`, `DEVELOPER`, and `VIEWER` permission tests plus owner-without-membership and cross-workspace concealment tests.
+- Added responsive dark workspace/project screens for selection, creation, settings, project detail/edit/archive. Invitations and member-management remain unimplemented; only the creator gets an initial membership in the UI.
+- Restyled the existing auth screen using shared dark CSS variables without changing auth behavior. API/web typechecks, API tests/build, web build, browser flows, keyboard focus, and narrow-screen layout checks passed.
+- Commits: `51507ba` API, `84ce0cf` membership/role tests, `486ce01` auth theme, `312a8ce` workspace/project UI. Phase 3 documentation is being updated in a separate step.
 
 ## Latest design planning update
-- Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation outside the authorized local Phase 1 remains blocked.
+- Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation beyond the authorized Phase 1 setup/authentication and current Phase 3 workspace/project slice remains blocked.
 - Updated `project-docs/03-design/STITCH_DESIGN_WORK_PLAN.md` with DPLAN-001..DPLAN-020, dependencies, and acceptance criteria.
 - Updated design handoff, review report, decision log, tracker, and project status. No application code changed; no tests were run (documentation-only task).
 - Added `DESIGN_TOKENS.md`, `REUSABLE_COMPONENT_SPEC.md`, `RESPONSIVE_DESIGN_SPEC.md`, and `STITCH_EXPORT_INDEX.md`. DPLAN-003 and DPLAN-020 are complete; DPLAN-002 remains in progress; DPLAN-004..DPLAN-008 are blocked because Stitch authoring/export access and responsive PNGs are unavailable.
@@ -66,9 +73,9 @@ Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session ap
 6. Complete DPLAN-009..DPLAN-015: responsive My Issues/Inbox/Settings and designs for login/register, workspace selection/creation, project overview, and members/invitations.
 7. Complete documented API/permission contracts before finalizing DPLAN-017 interaction mapping; no design work may invent missing contracts.
 8. Complete accessibility/keyboard guidance and state/artifact audit (DPLAN-016..DPLAN-018), then owner review and handoff closure (DPLAN-019).
-9. Keep implementation outside the authorized local Phase 1 blocked. Design handoff closure does not authorize other phases.
+9. Keep invitations/member management and every other roadmap item blocked unless the owner gives separate scoped authorization. Design handoff closure does not authorize implementation.
 
-**Immediate next action:** Commit the completed local Mailpit integration and report how to start/check/stop local services. Do not start Phase 2, connect to Atlas, or expand beyond Phase 1 without new authorization. DPLAN-021 remains IN_PROGRESS.
+**Immediate next action:** Review the completed Phase 3 workspace/project slice and its local check instructions. Do not start invitations, another roadmap phase, connect to Atlas, or expand scope without new authorization. DPLAN-021 remains IN_PROGRESS.
 
 ## Agent session protocol
 At the beginning of a future session, inspect repository state and read:

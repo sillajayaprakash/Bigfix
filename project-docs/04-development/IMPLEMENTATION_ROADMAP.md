@@ -2,6 +2,8 @@
 
 Do not begin until the owner explicitly approves.
 
+Current authorization: Phase 3 workspace and project functionality only. This does not authorize the invitation lifecycle or any other roadmap item or phase.
+
 ## Phase 0 — Design and specification readiness
 - [ ] Approve PRD and MVP boundary.
 - [ ] Complete database fields/indexes and integrity rules.
@@ -26,11 +28,11 @@ Do not begin until the owner explicitly approves.
 - [ ] Auth E2E tests.
 
 ## Phase 3 — Workspace and projects
-- [ ] Workspace creation and listing.
-- [ ] Membership and roles.
+- [x] Workspace creation and listing.
+- [x] Membership and roles.
 - [ ] Invitation lifecycle.
-- [ ] Project CRUD/archive.
-- [ ] Authorization tests.
+- [x] Project create/list/read/update/archive (no hard delete).
+- [x] Authorization and workspace-isolation tests.
 
 ## Phase 4 — Issues
 - [ ] Atomic issue-key allocation.

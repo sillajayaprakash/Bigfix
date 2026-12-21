@@ -85,3 +85,10 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 - Configured the API example for local SMTP and added an integration assertion that a successfully consumed verification link cannot be reused.
 - Fixed the captured verification URL to open the existing root-page UI instead of a nonexistent route. Verified register → captured email → verification → login → logout in the browser, and rejected both expired and reused links; removed the three temporary accounts and cleared Mailpit's local capture database.
 - Passed API integration tests, typecheck, lint, production build, and the Mailpit lifecycle checks. No Phase 2 work or hosted email integration was started.
+
+## 2026-12-21 — Authorized Phase 3 workspace and project slice
+- Added membership-authoritative workspace/project APIs, globally unique safe slugs, creator-only provenance fields, per-workspace project keys, and concealed 404 responses for non-members.
+- Added seeded role-permission, creator-without-membership, and cross-workspace isolation tests; API tests, typecheck, and build passed.
+- Added a responsive dark workspace/project UI and separately restyled the existing auth screen without changing its behavior. Web typecheck/build and browser workspace/project create, settings, project edit/archive, logout, keyboard focus, and narrow-layout checks passed.
+- Updated only the Phase 3 roadmap items and directly related schema, API, permission, and project-control records. Invitation/member management and every other roadmap item remain unimplemented and unauthorized. DPLAN-021 remains IN_PROGRESS.
+- Commits: `51507ba`, `84ce0cf`, `486ce01`, `312a8ce`.

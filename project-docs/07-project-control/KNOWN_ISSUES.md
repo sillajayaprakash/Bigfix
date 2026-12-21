@@ -1,6 +1,11 @@
 # Known Issues and Open Questions
 
-The authentication API and local registration/login UI are implemented. Mailpit v1.35.1 is installed user-locally from the owner-approved official release; loopback-only SMTP integration and captured-email end-to-end verification passed. Owner visual handoff review remains pending.
+The local authentication baseline and the specifically authorized Phase 3 workspace/project slice are implemented. Mailpit v1.35.1 is installed user-locally from the owner-approved official release; loopback-only SMTP integration and captured-email end-to-end verification passed. Owner visual handoff review remains pending.
+
+## Phase 3 scope limitations
+- Invitations and member-management endpoints are intentionally deferred. A workspace creator receives the initial `ADMIN` membership, but other users cannot join through the UI until separately authorized membership/invitation work is implemented. Role coverage beyond the creator is seeded directly in tests.
+- Project access is workspace-wide for members in this slice. Project-specific membership, project-key changes, workspace deletion, and hard deletion are not implemented; projects are archived instead.
+- Simple responsive dark screens were built because detailed designs are missing. This does not close the Stitch design handoff or approve the palette as a final design-token contract.
 
 ## Decisions/details to confirm before implementation
 - **DSD-014/DSD-017 zero-cost demo deployment:** $0/month for development and production, including compute, storage, backups, and data transfer; no paid services, paid overages, or time-limited credits. DSD-013's M10 baseline is superseded on cost; Flex is excluded. DSD-016 conditionally approves Atlas Free as the database design baseline, subject to all DSD-015 conditions. Transaction/index feasibility remains unverified. Atlas Free version and FCV are managed by Atlas; the owner cannot pin 8.0/FCV 8.0. Free currently runs MongoDB 8.0 and Atlas may upgrade it. DSD-017's pre-implementation check is recorded; Mongoose 9.13.6 and MongoDB driver 7.9.1 are pinned in the Phase 1 manifest/lockfile, and `pnpm audit` reports no known vulnerabilities. Repeat the advisory/server/runtime check before future Atlas or other-phase implementation if versions change. BugTrack workload behavior remains unverified. DSD-015 classifies the deployment as demo/portfolio only, with no production availability/RPO/RTO guarantees and non-sensitive demo data. Free local `mongodump` export/restore is a proposal only and must not be run without separate authorization; the brief records Atlas Free tool restrictions, write-quiescence concern, local protection, and restore outline. Full security, authentication, and workspace isolation remain required. No Atlas cluster creation or cloud implementation is authorized.
@@ -11,7 +16,7 @@ The authentication API and local registration/login UI are implemented. Mailpit 
 - Final domain name and DNS ownership.
 - AWS region and cost budget.
 - Email delivery provider.
-- Whether project visibility is workspace-wide or project-specific.
+- Project visibility in the implemented Phase 3 slice is workspace-wide through membership; no project-specific visibility model is implemented.
 - Exact status transition matrix and who can perform each transition.
 - Attachment retention, malware scanning, and deletion policy.
 - Whether Redis is AWS ElastiCache from the first deployed environment.

@@ -41,6 +41,9 @@ Statuses: `TODO`, `IN_PROGRESS`, `BLOCKED`, `IN_REVIEW`, `DONE`. Only use `DONE`
 | DEV-003 | Implement local authentication API | DONE | DEV-002 | Registration, verification tokens/outbox, login/logout, session expiry, CSRF, rate limits; MongoDB-backed integration tests pass |
 | DEV-004 | Connect authentication UI | IN_REVIEW | DEV-003,DPLAN-012 | Register/login/verification/logout UI is connected and captured-email browser E2E passed; owner visual review remains open |
 | DEV-005 | Install and integrate local Mailpit | DONE | DEV-003,DEV-004 | Mailpit v1.35.1 installed from official release; checksum-verified user-local installer, loopback-only lifecycle commands, SMTP configuration, and browser checks for delivered, expired, and reused links are complete |
+| DEV-006 | Implement Phase 3 workspace and project API | DONE | DEV-002,DEV-003 | Membership-authoritative access, 404 concealment, slug/project-key constraints, transactional creator membership, and seeded-role/isolation tests; commits `51507ba`, `84ce0cf` |
+| DEV-007 | Build Phase 3 workspace and project UI | DONE | DEV-006 | Responsive workspace/project screens and styling-only auth dark restyle; web typecheck/build and browser create/edit/archive flows passed; commit `312a8ce` (theme commit `486ce01`) |
+| DOC-004 | Record Phase 3 implementation scope and limits | DONE | DEV-006,DEV-007 | Updated only Phase 3 roadmap items and related API/schema/permission/project-control documentation; invitations and other roadmap work remain open |
 
 Update this table after each task. Add rows rather than deleting history; move completed work to a dated archive if the table becomes large.
 

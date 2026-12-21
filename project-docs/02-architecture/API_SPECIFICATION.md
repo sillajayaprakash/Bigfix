@@ -46,22 +46,32 @@ Base path: `/api/v1`. JSON request/response bodies unless specified. All protect
 - If loopback SMTP is not configured, registration reports that delivery is unconfigured; the API does not claim that a message was sent. SMTP delivery failures are logged without message contents and recorded for bounded retry.
 
 ## Workspaces and membership
-- `POST /workspaces`
-- `GET /workspaces`
-- `GET /workspaces/:workspaceId`
-- `PATCH /workspaces/:workspaceId`
+
+### Phase 3 local implementation
+
+Implemented routes:
+- `POST /workspaces` — creates a workspace and its creator's `ADMIN` membership in one transaction.
+- `GET /workspaces` — paginated list derived from the caller's memberships.
+- `GET /workspaces/:workspaceId` — requires membership.
+- `PATCH /workspaces/:workspaceId` — requires `ADMIN`.
+
+Membership management and invitation routes remain planned, not implemented in this scope:
 - `GET /workspaces/:workspaceId/members`
 - `POST /workspaces/:workspaceId/invitations`
 - `POST /invitations/accept`
 - `PATCH /workspaces/:workspaceId/members/:userId`
 - `DELETE /workspaces/:workspaceId/members/:userId`
 
+Workspace slugs are globally unique, lowercase letters/digits/hyphens, and 3–40 characters. A cryptographically random suffix is tried on collision. `ownerId` records the creator only; authorization is based solely on the caller's membership. Missing and non-member workspace requests both return `404`.
+
 ## Projects
-- `POST /workspaces/:workspaceId/projects`
-- `GET /workspaces/:workspaceId/projects`
-- `GET /projects/:projectId`
-- `PATCH /projects/:projectId`
-- `POST /projects/:projectId/archive`
+- `POST /workspaces/:workspaceId/projects` — `ADMIN` or `PROJECT_MANAGER`.
+- `GET /workspaces/:workspaceId/projects` — any workspace member; paginated.
+- `GET /projects/:projectId` — any workspace member.
+- `PATCH /projects/:projectId` — `ADMIN` or `PROJECT_MANAGER`.
+- `POST /projects/:projectId/archive` — `ADMIN` or `PROJECT_MANAGER`.
+
+Project keys are 2–10 uppercase letters/digits and must start with a letter; uniqueness is per workspace. `createdBy` records provenance only. All workspace members can read all projects in that workspace in this implementation; `DEVELOPER`, `QA`, and `VIEWER` cannot mutate projects. Non-members receive `404` for both missing and existing project IDs. Mutations require the configured Origin and CSRF token. Invitations are intentionally deferred, so only a workspace creator can normally obtain its initial membership in the current UI.
 
 ## Issues
 - `POST /projects/:projectId/issues`
