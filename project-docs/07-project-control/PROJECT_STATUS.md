@@ -32,7 +32,7 @@ The authorized implementation slice is Phase 3 — workspaces and projects: work
 - The browser UI is connected to the auth API, including registration, login, verification-link handling, session restoration, and logout. It clearly reports that email delivery is unavailable when loopback SMTP is not configured.
 - Phase 3 workspace/project API is implemented with globally unique safe slugs, creator-only `ownerId`, membership-authoritative permissions, per-workspace project keys, and concealed 404 responses for non-members. Seeded-role and cross-workspace tests pass.
 - The signed-in UI now provides responsive workspace selection/creation/settings and project list/detail/create/edit/archive screens; the Phase 1 auth screen uses the shared dark palette without changing auth behavior.
-- Phase 3 API tests, API/web typechecks, API build, web production build, browser CRUD/archive flows, keyboard focus, and narrow-screen overflow checks passed. Commits: `51507ba`, `84ce0cf`, `486ce01`, and `312a8ce`.
+- Phase 3 API tests, API/web typechecks, API build, web production build, browser CRUD/archive flows, keyboard focus, and narrow-screen overflow checks passed. Commits: `51507ba`, `84ce0cf`, `486ce01`, `312a8ce`, and `6ecc795`. Owner manually tested Phases 1 and 3 (everything works) and confirmed all 12 tests, typecheck, lint, and build pass.
 
 ## Open blockers and deferred scope
 - Owner review of this blueprint.

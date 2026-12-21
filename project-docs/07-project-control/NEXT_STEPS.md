@@ -8,7 +8,8 @@ The earlier Phase 1 local setup/authentication work remains documented under DSD
 - Added seeded `PROJECT_MANAGER`, `DEVELOPER`, and `VIEWER` permission tests plus owner-without-membership and cross-workspace concealment tests.
 - Added responsive dark workspace/project screens for selection, creation, settings, project detail/edit/archive. Invitations and member-management remain unimplemented; only the creator gets an initial membership in the UI.
 - Restyled the existing auth screen using shared dark CSS variables without changing auth behavior. API/web typechecks, API tests/build, web build, browser flows, keyboard focus, and narrow-screen layout checks passed.
-- Commits: `51507ba` API, `84ce0cf` membership/role tests, `486ce01` auth theme, `312a8ce` workspace/project UI. Phase 3 documentation is being updated in a separate step.
+- Commits: `51507ba` API, `84ce0cf` membership/role tests, `486ce01` auth theme, `312a8ce` workspace/project UI, `6ecc795` Phase 3 documentation.
+- Owner verified Phases 1 and 3 manually in the browser (everything works) and confirmed all 12 tests, typecheck, lint, and build pass.
 
 ## Latest design planning update
 - Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation beyond the authorized Phase 1 setup/authentication and current Phase 3 workspace/project slice remains blocked.
