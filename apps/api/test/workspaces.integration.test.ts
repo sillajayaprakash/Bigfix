@@ -185,6 +185,13 @@ describe("workspaces and projects", () => {
         _id: new ObjectId(workspace.id),
       }),
     ).toBe(1);
+    const updatedWorkspace = await patchAs(
+      actor,
+      `/api/v1/workspaces/${workspace.id}`,
+      { name: "Design Team Updated" },
+    );
+    expect(updatedWorkspace.status).toBe(200);
+    expect(updatedWorkspace.body.data.workspace.slug).toBe(workspace.slug);
   });
 
   it("derives access from membership and hides other workspaces and projects", async () => {
@@ -221,11 +228,16 @@ describe("workspaces and projects", () => {
       .get(`/api/v1/workspaces/${otherWorkspace._id.toHexString()}`)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", member.cookie);
+    const ownerWithoutMembershipRead = await request(app)
+      .get(`/api/v1/workspaces/${otherWorkspace._id.toHexString()}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", nonMemberOwner.cookie);
     const missingWorkspaceRead = await request(app)
       .get(`/api/v1/workspaces/${new ObjectId().toHexString()}`)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", member.cookie);
     expect(hiddenWorkspaceRead.status).toBe(404);
+    expect(ownerWithoutMembershipRead.status).toBe(404);
     expect(hiddenWorkspaceRead.body.error.code).toBe(
       missingWorkspaceRead.body.error.code,
     );
@@ -234,11 +246,16 @@ describe("workspaces and projects", () => {
       .get(`/api/v1/projects/${hiddenProject._id.toHexString()}`)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", member.cookie);
+    const creatorWithoutMembershipRead = await request(app)
+      .get(`/api/v1/projects/${hiddenProject._id.toHexString()}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", nonMemberOwner.cookie);
     const missingProjectRead = await request(app)
       .get(`/api/v1/projects/${new ObjectId().toHexString()}`)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", member.cookie);
     expect(hiddenProjectRead.status).toBe(404);
+    expect(creatorWithoutMembershipRead.status).toBe(404);
     expect(hiddenProjectRead.body.error.code).toBe(
       missingProjectRead.body.error.code,
     );
@@ -284,6 +301,13 @@ describe("workspaces and projects", () => {
         {},
       );
       expect(archive.status).toBe(canManage ? 200 : 403);
+
+      const workspaceUpdate = await patchAs(
+        actor,
+        `/api/v1/workspaces/${workspace._id.toHexString()}`,
+        { name: `${role} updated workspace` },
+      );
+      expect(workspaceUpdate.status).toBe(403);
     },
   );
 
