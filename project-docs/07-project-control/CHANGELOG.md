@@ -1,0 +1,59 @@
+# Changelog
+
+Track notable product, architecture, and documentation changes.
+
+## 2026-12-20 — Initial blueprint
+- Established BugTrack product and MVP scope.
+- Documented target architecture and technology stack.
+- Added Stitch design handoff requirements.
+- Added AI-agent instructions and continuity process.
+- Added quality gates against static/non-functional features.
+
+## 2026-12-21 — DPLAN-021 runtime decision (DSD-012)
+- Recorded owner approval of Node.js 24 LTS as the runtime baseline, with latest-supported-24.x patch and MongoDB driver 7.9.1+ within 7.9.x requirements.
+- Recorded Node 26 as compatibility unconfirmed and preserved the requirement to revisit it before implementation or before Node 24 nears end of life.
+- Updated deployment and project-control documentation. Atlas, MongoDB Server/FCV, Mongoose, and implementation remain unapproved; DPLAN-021 remains IN_PROGRESS.
+
+## 2026-12-21 — DPLAN-021 conditional Atlas design baseline (DSD-013)
+- Recorded conditional approval of a Core Dedicated M10 unsharded replica set as the Atlas design baseline, with documented M30+ scale-up conditions; no cluster creation or payment is authorized.
+- Kept cost ceiling open and added current vendor-documented Free/Flex development evaluation limits. Neither Free nor Flex is approved.
+- Preserved open MongoDB Server/FCV, Mongoose, region, backup, RPO/RTO, and implementation decisions. DPLAN-021 remains IN_PROGRESS.
+
+## 2026-12-21 — DPLAN-021 zero-cost constraint (DSD-014)
+- Set a strict $0/month ceiling for development and production, including compute, storage, backups, and data transfer; exclude paid services, paid overages, and time-limited credits.
+- Superseded DSD-013's M10 baseline on cost and excluded Flex; retained DSD-013 history. Added an unapproved Atlas Free evaluation and documented its limits and lack of no-cost backup/restore.
+- Flagged AWS runtime/load-balancing, ElastiCache, S3, and OpenAI API conflicts without changing those choices. Recommended demo/portfolio classification because bounded production RPO/RTO is unsupported. DPLAN-021 remains IN_PROGRESS.
+
+## 2026-12-21 — DPLAN-021 demo/portfolio classification (DSD-015)
+- Recorded no production availability/RPO/RTO guarantees, non-sensitive demo data only, and full security/authentication/workspace-isolation requirements.
+- Added an unapproved, unexecuted proposal for manual `mongodump` exports to a laptop and compatible restore steps, including Atlas Free tool restrictions and consistency/security caveats.
+- Kept Atlas Free unapproved and DPLAN-021 IN_PROGRESS; no implementation, database, or cloud resource was changed.
+
+## 2026-12-21 — DPLAN-021 Atlas Free design baseline (DSD-016)
+- Recorded conditional Atlas Free database design approval for the demo/portfolio deployment, subject to DSD-015 limits; transaction/index feasibility remains unverified.
+- Verified from official docs that Atlas manages Free's MongoDB version and FCV. Free currently uses MongoDB 8.0, but 8.0 / FCV 8.0 cannot be pinned as an owner-controlled configuration.
+- Updated compatibility assessment: Mongoose 9.13.6 and the DSD-012 driver floor have official compatibility evidence for MongoDB 9.0; exact dependency resolution and BugTrack behavior remain unverified.
+- Kept DPLAN-021 IN_PROGRESS. No cluster was created, no implementation or tests were run, and no database/cloud resource was changed.
+
+## 2026-12-21 — DPLAN-021 conditional client candidates (DSD-017)
+- Recorded conditional retention of Mongoose 9.13.6 and MongoDB Node driver 7.9.1+ within 7.9.x, with mandatory security, patch, Atlas Free server-version, and Node 24 compatibility checks before implementation. Any required security fix outside the approved ranges returns to the owner.
+- Verified current official docs list driver 7.10.0 as latest, security fixes in 7.9.0/7.9.1, and Node 24 compatibility for driver 7.x. No BugTrack dependency resolution or runtime validation exists.
+- Updated DPLAN-021 disposition: closed cost/demo objectives and excluded paid MongoDB backup; listed unresolved provider/cloud conflicts, export proposal, region, transaction/index, reliability, retention, and deletion conditions. DPLAN-021 remains IN_PROGRESS; no package, cluster, implementation, or tests.
+
+## 2026-12-21 — DPLAN-021 AI execution deferred in $0 demo (DSD-018)
+- Deferred paid OpenAI API execution only for the $0 demo until an owner-approved no-cost provider exists; kept AI categorization in MVP and preserved earlier decisions.
+- Specified full manual category selection without AI and an explicit Issue Detail unavailable message. The disabled-provider path creates no AI job, outbox item, quota use, or pending suggestion and shows no fake/sample suggestion or unavailable AI actions.
+- Updated product, API, job, design, and control docs. No replacement provider, implementation, provider call, or test was authorized. DPLAN-021 remains IN_PROGRESS.
+
+## 2026-12-21 — DPLAN-021 $0 queue/worker evaluation (DSD-019)
+- Recorded approval for documentation-only comparison of free Redis/BullMQ with worker in API process, MongoDB-backed jobs without Redis, and safe in-request work.
+- Added `ZERO_COST_QUEUE_WORKER_EVALUATION.md` with official Redis, BullMQ, Atlas Free, Socket.IO, and free-host limits; mapped remaining MVP jobs/Redis uses and evaluated recovery, sleep, realtime, and decision impact.
+- Recommended MongoDB-backed polling as the strongest $0 demo candidate, subject to owner approval and design validation. No provider, architecture change, host, deployment, or implementation approved; DPLAN-021 remains IN_PROGRESS.
+
+Use dated headings for future changes. Link changes to task IDs and decision records.
+
+## 2026-12-21 — DPLAN-021 MongoDB job transport and Phase 1 planning (DSD-020)
+- Recorded conditional approval of Atlas Free MongoDB-backed durable job/outbox polling for job transport only; worker may run inside the API process. Hosting, other Redis uses, Socket.IO adapter, and email provider remain undecided; no implementation or resource creation is authorized.
+- Specified a proposed lease/fencing contract, five total attempts with terminal `FAILED`, duplicate-safe application handlers, configurable modest polling, and expiry checks that suppress expired email links. Values remain subject to technical validation.
+- Added official-source email research: Mailpit local capture, Render Free SMTP port blocks, and Resend free-tier quotas and verified-domain requirement. No email provider or domain approved.
+- Added `PHASE_1_LOCAL_AUTH_PLAN.md` for local setup and Register/Login/Logout, including real blockers and exact authorization text. Updated status, tracker, next steps, known issues, architecture, and decision log. DPLAN-021 remains IN_PROGRESS; no implementation, installation, resource creation, or tests were performed.
