@@ -57,3 +57,8 @@ Use dated headings for future changes. Link changes to task IDs and decision rec
 - Specified a proposed lease/fencing contract, five total attempts with terminal `FAILED`, duplicate-safe application handlers, configurable modest polling, and expiry checks that suppress expired email links. Values remain subject to technical validation.
 - Added official-source email research: Mailpit local capture, Render Free SMTP port blocks, and Resend free-tier quotas and verified-domain requirement. No email provider or domain approved.
 - Added `PHASE_1_LOCAL_AUTH_PLAN.md` for local setup and Register/Login/Logout, including real blockers and exact authorization text. Updated status, tracker, next steps, known issues, architecture, and decision log. DPLAN-021 remains IN_PROGRESS; no implementation, installation, resource creation, or tests were performed.
+
+## 2026-12-21 — DSD-017 recheck and Phase 1 authorization (DSD-021)
+- Rechecked MongoDB driver release notes and current Mongoose compatibility docs. Mongoose 9.13.6 is listed as compatible with MongoDB 8.x; keep the approved driver 7.9.1+ within 7.9.x and enforce the resolved version in the dependency lockfile.
+- Recorded owner approval for local MongoDB Community 9.0.9 as an isolated, loopback-only single-node replica set and 30-minute idle / 7-day absolute session expiry with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls.
+- Enabled pnpm 12.30.1 through Corepack after reporting installed tools; Mailpit installation is deferred. No Atlas connection/resource, paid service, or other phase is authorized.

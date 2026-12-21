@@ -1,11 +1,11 @@
 # Project Status
 
-**Overall status:** Planning / documentation.  
+**Overall status:** Scoped Phase 1 local implementation; broader planning and design handoff continue.
 **Application implementation:** Not started.  
 **Current release target:** MVP.  
 **Last updated:** 2026-12-21.
 
-**Design decision:** Current desktop visual direction conditionally approved (DSD-001); design handoff is incomplete. Implementation remains blocked pending explicit owner authorization.
+**Design decision:** Current desktop visual direction conditionally approved (DSD-001); design handoff is incomplete. Implementation outside the explicitly authorized local Phase 1 remains blocked.
 
 **AI/category decisions:** DSD-002..DSD-011 retain optional async categorization, persist-before-enqueue, required controlled category, Issue Detail persisted state with realtime invalidation/refetch, issue-edit permission for accept/dismiss/regenerate, same-generation retries, and explicit user-triggered regeneration. PENDING/AVAILABLE block regeneration; ACCEPTED/DISMISSED/FAILED permit it; archived issues are read-only for AI categorization and reject regeneration/replay. DSD-010/011 conditionally approve API/idempotency direction and server-side quotas. DSD-012 approves Node.js 24 LTS runtime baseline only. DSD-014 sets $0/month for development and production, including compute, storage, backups, and data transfer; no paid services, paid overages, or time-limited credits. DSD-013's M10 baseline is superseded on cost; Flex is excluded. DSD-015 classifies the $0 deployment as demo/portfolio only, prohibits production availability/RPO/RTO guarantees, limits use to non-sensitive demo data, and preserves all security, authentication, and workspace-isolation requirements. DSD-016 conditionally approves Atlas Free as the demo/portfolio database design baseline; transaction/index feasibility remains unverified. Atlas manages Free MongoDB version and FCV, so 8.0/FCV 8.0 cannot be pinned as owner-controlled. DSD-017 keeps Mongoose 9.13.6 and driver 7.9.1+ within 7.9.x as conditional candidates with mandatory pre-implementation checks. DSD-018 defers paid OpenAI execution only in the $0 demo; AI remains an MVP requirement. Manual category selection/editing works without AI. With no provider enabled, Issue Detail explains AI is unavailable, shows no fake suggestion/actions, and no AI job/outbox/quota/pending record is created. No replacement provider is approved. DSD-019 records the official-source queue/worker evaluation. DSD-020 conditionally approves MongoDB-backed durable job/outbox polling on Atlas Free for job transport only, with worker allowed inside the API process. Hosting, other Redis uses, Socket.IO adapter, and email provider remain undecided; implementation/resource creation is not authorized. The proposed lease/retry/poll values, technical feasibility, dependency resolution, remaining cloud conflicts, and retention conditions stay open. The email research and Phase 1 plan are documented in `ZERO_COST_QUEUE_WORKER_EVALUATION.md` and `PHASE_1_LOCAL_AUTH_PLAN.md`. DPLAN-021 is IN_PROGRESS.
 
@@ -20,7 +20,7 @@
 - MongoDB, Redis/BullMQ, S3, Socket.io, OpenAI.
 
 ## Current phase
-Documentation, design handoff preparation, and AI-agent continuity setup.
+Phase 1 local repository foundation and Register/Login/Logout, including email verification. DSD-021 records the approved local database topology and session/cookie policy; DPLAN-021 remains IN_PROGRESS.
 
 ## Completed
 - Initial product concept and stack selected.
@@ -41,7 +41,7 @@ Documentation, design handoff preparation, and AI-agent continuity setup.
 - Stitch project/session access and export capability to produce and inspect the required tablet/mobile PNGs.
 - Design tokens and interaction states.
 - Task breakdown and dependencies.
-- Explicit owner approval to begin implementation.
+- Phase 1 local implementation is authorized under DSD-021. All other phases, Atlas/cloud resources, paid services, and deployment remain unauthorized.
 
 ## DPLAN-021 runtime, Atlas, cost, and classification decisions (DSD-012/DSD-017)
 
@@ -57,7 +57,7 @@ DSD-018 defers paid OpenAI API execution in the $0 demo until the owner explicit
 
 DSD-019 authorized documentation-only comparison of three $0 job arrangements. DSD-020 conditionally approves MongoDB-backed durable job/outbox polling on Atlas Free for job transport only, with a worker inside the API allowed. The baseline requires leases/fencing, bounded retries, a terminal failed state, duplicate-safe handlers, configurable modest polling, and expiry checks for email/reset links. Proposed values and Atlas feasibility remain to be validated. Hosting, other Redis uses, Socket.IO adapter, and email provider remain undecided; no implementation or resource creation is approved.
 
-The $0 account-email review found Mailpit suitable for local capture. Render Free blocks SMTP ports 25/465/587. Resend's free tier may send through HTTPS but requires a verified domain for arbitrary recipients; no domain/provider is approved. `PHASE_1_LOCAL_AUTH_PLAN.md` describes local Register/Login/Logout only and the three current blockers: implementation authorization, local MongoDB configuration, and session expiry policy.
+The $0 account-email review found Mailpit suitable for local capture. Render Free blocks SMTP ports 25/465/587. Resend's free tier may send through HTTPS but requires a verified domain for arbitrary recipients; no domain/provider is approved. `PHASE_1_LOCAL_AUTH_PLAN.md` covers local Register/Login/Logout only; DSD-021 resolves implementation authorization, MongoDB topology, and session expiry. Mailpit installation is deferred, so captured-email end-to-end verification is still blocked.
 
 ## Current blockers
 - Desktop visual direction is conditionally approved; all handoff conditions remain open. Conditional design approval does not authorize implementation.

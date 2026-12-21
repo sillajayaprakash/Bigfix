@@ -1,7 +1,7 @@
 # Next Steps — Handoff Note
 
 ## Current state
-The project is in pre-development planning. No application source code has been generated.
+Local Phase 1 implementation is authorized under DSD-021. The MongoDB/session approvals and DSD-017 recheck are recorded; pnpm 12.30.1 is enabled via Corepack. No application source code has yet been generated. Other project phases remain blocked.
 
 ## Latest design planning update
 - Recorded conditional desktop visual approval as DSD-001; design handoff remains incomplete and implementation remains blocked.
@@ -44,7 +44,7 @@ The project is in pre-development planning. No application source code has been 
 - **Client candidates:** DSD-017 conditionally retains Mongoose 9.13.6 and driver 7.9.1+ within 7.9.x. This is not final dependency selection or deployment validation; the mandated pre-implementation security/version/compatibility recheck remains.
 - **AI execution in the $0 demo:** DSD-018 defers paid OpenAI execution until an owner-approved no-cost provider exists; this is not removal from the MVP. Manual category selection/editing remains fully available. Issue Detail displays a deployment-unavailable message, no fake/sample suggestion or AI action. The disabled provider creates no job, outbox entry, quota use, or pending suggestion.
 - **Queue/worker design:** DSD-020 conditionally approves Atlas Free MongoDB-backed durable polling for job transport only. Worker can run in the API process. Proposed lease/fencing, five total attempts, terminal failure, duplicate-safe handlers, 5-second default polling with idle backoff, and email expiry checks remain to be validated against Atlas Free and DSD-008. Hosting, other Redis uses, Socket.IO adapter, and email provider remain open.
-- **Phase 1 local authentication:** See `../02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`. Real blockers are explicit implementation authorization, local MongoDB Community server/topology selection, and the session idle/absolute expiry policy. Local verification mail can be captured by Mailpit; hosted email remains out of scope.
+- **Phase 1 local authentication:** See `../02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`. DSD-021 approves isolated MongoDB 9.0.9 single-node replica set on 127.0.0.1:27018 and 30-minute idle / 7-day absolute sessions with Secure, HttpOnly, SameSite=Lax cookies and CSRF controls. The existing standalone service/data on 127.0.0.1:27017 must remain untouched. Mailpit installation is deferred; hosted email remains out of scope.
 
 ### Still open before DPLAN-021 can be completed
 - Owner decisions remain for AWS runtime/ALB, Redis uses other than job transport, Socket.IO multi-instance coordination, S3/file storage, and email provider under the $0 ceiling. DSD-018 defers paid OpenAI execution in this demo; a replacement provider remains unapproved.
@@ -68,7 +68,7 @@ The project is in pre-development planning. No application source code has been 
 8. Complete accessibility/keyboard guidance and state/artifact audit (DPLAN-016..DPLAN-018), then owner review and handoff closure (DPLAN-019).
 9. Keep implementation blocked until the owner explicitly authorizes it. Design handoff closure does not authorize implementation.
 
-**Immediate next action:** Owner may send the exact Phase 1 authorization message in `../02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`. It authorizes local setup/scaffolding and requires the local MongoDB and session expiry proposals to be approved before database-backed authentication work. Until then, continue documentation-only work. Backend hosting is not the next question; email research is recorded and the job transport baseline is conditionally approved. DPLAN-021 remains IN_PROGRESS.
+**Immediate next action:** Complete the authorized local Phase 1 foundation, configure and verify the isolated MongoDB replica set, then implement and test the auth flows. Do not install Mailpit until the email-verification integration step is ready and the owner is informed. Do not connect to Atlas or expand beyond Phase 1. DPLAN-021 remains IN_PROGRESS.
 
 ## Agent session protocol
 At the beginning of a future session, inspect repository state and read:
