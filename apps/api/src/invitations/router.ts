@@ -2,7 +2,7 @@ import {
   createInvitationSchema,
   updateMemberRoleSchema,
 } from "@bugtrack/contracts";
-import rateLimit from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { ObjectId, type Db } from "mongodb";
 import nodemailer from "nodemailer";
 import { Router, type Request, type Response } from "express";
@@ -101,7 +101,7 @@ export function createInvitationRouter(
         typeof request.body?.email === "string"
           ? request.body.email.trim().toLowerCase()
           : "";
-      return `${auth?.user._id.toHexString() ?? request.ip}:${email}`;
+      return `${auth?.user._id.toHexString() ?? ipKeyGenerator(request.ip ?? "127.0.0.1")}:${email}`;
     },
     handler: (_request, response) => {
       sendError(
