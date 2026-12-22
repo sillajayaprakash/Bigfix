@@ -2,12 +2,14 @@ import "dotenv/config";
 import { createApp } from "./app.js";
 import {
   ensureAuthIndexes,
+  ensureInvitationIndexes,
   ensureIssueIndexes,
   ensureWorkspaceProjectIndexes,
 } from "./auth/collections.js";
 import { createAuthRouter } from "./auth/router.js";
 import { createWorkspaceProjectRouter } from "./workspaces/router.js";
 import { createIssueRouter } from "./issues/router.js";
+import { createInvitationRouter } from "./invitations/router.js";
 import {
   parseSmtpConfiguration,
   startVerificationEmailWorker,
@@ -42,6 +44,7 @@ async function startServer(): Promise<void> {
   await ensureAuthIndexes(db);
   await ensureWorkspaceProjectIndexes(db);
   await ensureIssueIndexes(db);
+  await ensureInvitationIndexes(db);
 
   const authRouter = createAuthRouter(db, {
     encryptionKey,
@@ -56,7 +59,26 @@ async function startServer(): Promise<void> {
   );
   const workspaceProjectRouter = createWorkspaceProjectRouter(db, webOrigin);
   const issueRouter = createIssueRouter(db, webOrigin);
-  const app = createApp(authRouter, webOrigin, workspaceProjectRouter, issueRouter);
+  const invitationRouter = createInvitationRouter(db, {
+    webOrigin,
+    ...(process.env.SMTP_HOST
+      ? {
+          smtp: {
+            host: process.env.SMTP_HOST,
+            port: Number(process.env.SMTP_PORT ?? 1025),
+            secure: process.env.SMTP_SECURE === "true",
+            from: process.env.MAIL_FROM ?? "BugTrack <no-reply@localhost>",
+          },
+        }
+      : {}),
+  });
+  const app = createApp(
+    authRouter,
+    webOrigin,
+    workspaceProjectRouter,
+    issueRouter,
+    invitationRouter,
+  );
   const server = app.listen(port, "127.0.0.1", () => {
     console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
   });

@@ -7,6 +7,7 @@ export function createApp(
   webOrigin = "http://127.0.0.1:3000",
   workspaceProjectRouter?: Router,
   issueRouter?: Router,
+  invitationRouter?: Router,
 ) {
   const app = express();
 
@@ -15,7 +16,7 @@ export function createApp(
     cors({
       origin: webOrigin,
       credentials: true,
-      methods: ["GET", "POST", "PATCH"],
+      methods: ["GET", "POST", "PATCH", "DELETE"],
       allowedHeaders: ["Content-Type", "X-CSRF-Token"],
     }),
   );
@@ -33,6 +34,9 @@ export function createApp(
   }
   if (issueRouter) {
     app.use("/api/v1", issueRouter);
+  }
+  if (invitationRouter) {
+    app.use("/api/v1", invitationRouter);
   }
 
   app.use((_request, response) => {
