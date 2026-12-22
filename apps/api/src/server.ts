@@ -2,10 +2,12 @@ import "dotenv/config";
 import { createApp } from "./app.js";
 import {
   ensureAuthIndexes,
+  ensureIssueIndexes,
   ensureWorkspaceProjectIndexes,
 } from "./auth/collections.js";
 import { createAuthRouter } from "./auth/router.js";
 import { createWorkspaceProjectRouter } from "./workspaces/router.js";
+import { createIssueRouter } from "./issues/router.js";
 import {
   parseSmtpConfiguration,
   startVerificationEmailWorker,
@@ -39,6 +41,7 @@ async function startServer(): Promise<void> {
   const { client, db } = await connectDatabase();
   await ensureAuthIndexes(db);
   await ensureWorkspaceProjectIndexes(db);
+  await ensureIssueIndexes(db);
 
   const authRouter = createAuthRouter(db, {
     encryptionKey,
@@ -52,7 +55,8 @@ async function startServer(): Promise<void> {
     smtp,
   );
   const workspaceProjectRouter = createWorkspaceProjectRouter(db, webOrigin);
-  const app = createApp(authRouter, webOrigin, workspaceProjectRouter);
+  const issueRouter = createIssueRouter(db, webOrigin);
+  const app = createApp(authRouter, webOrigin, workspaceProjectRouter, issueRouter);
   const server = app.listen(port, "127.0.0.1", () => {
     console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
   });

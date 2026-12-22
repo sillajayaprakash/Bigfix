@@ -6,6 +6,7 @@ export function createApp(
   authRouter?: Router,
   webOrigin = "http://127.0.0.1:3000",
   workspaceProjectRouter?: Router,
+  issueRouter?: Router,
 ) {
   const app = express();
 
@@ -29,6 +30,9 @@ export function createApp(
   }
   if (workspaceProjectRouter) {
     app.use("/api/v1", workspaceProjectRouter);
+  }
+  if (issueRouter) {
+    app.use("/api/v1", issueRouter);
   }
 
   app.use((_request, response) => {
