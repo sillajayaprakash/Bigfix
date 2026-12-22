@@ -104,6 +104,107 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
   const issues = db.collection<IssueDocument>("issues");
   const activities = db.collection<IssueActivityDocument>("issue_activities");
 
+  // GET /workspaces/:workspaceId/summary
+  router.get(
+    "/workspaces/:workspaceId/summary",
+    authenticate,
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(response);
+        if (!auth) {
+          sendError(response, 401, "UNAUTHORIZED", "Authentication required.");
+          return;
+        }
+        const workspaceId = parseObjectId(request.params.workspaceId);
+        if (!workspaceId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const membership = await memberships.findOne({
+          workspaceId,
+          userId: auth.user._id,
+        });
+        if (!membership) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const [issueAgg, projectAgg] = await Promise.all([
+          issues
+            .aggregate<{
+              activeTotal: Array<{ count: number }>;
+              archivedTotal: Array<{ count: number }>;
+              byStatus: Array<{ _id: string; count: number }>;
+              byPriority: Array<{ _id: string; count: number }>;
+              byCategory: Array<{ _id: string; count: number }>;
+            }>([
+              { $match: { workspaceId } },
+              {
+                $facet: {
+                  activeTotal: [
+                    { $match: { archivedAt: null } },
+                    { $count: "count" },
+                  ],
+                  archivedTotal: [
+                    { $match: { archivedAt: { $ne: null } } },
+                    { $count: "count" },
+                  ],
+                  byStatus: [
+                    { $match: { archivedAt: null } },
+                    { $group: { _id: "$status", count: { $sum: 1 } } },
+                  ],
+                  byPriority: [
+                    { $match: { archivedAt: null } },
+                    { $group: { _id: "$priority", count: { $sum: 1 } } },
+                  ],
+                  byCategory: [
+                    { $match: { archivedAt: null } },
+                    { $group: { _id: "$category", count: { $sum: 1 } } },
+                  ],
+                },
+              },
+            ])
+            .toArray(),
+          projects
+            .aggregate<{ _id: string; count: number }>([
+              { $match: { workspaceId } },
+              { $group: { _id: "$status", count: { $sum: 1 } } },
+            ])
+            .toArray(),
+        ]);
+
+        const facet = issueAgg[0] ?? {
+          activeTotal: [],
+          archivedTotal: [],
+          byStatus: [],
+          byPriority: [],
+          byCategory: [],
+        };
+
+        const toRecord = (rows: Array<{ _id: string; count: number }>) =>
+          Object.fromEntries(rows.map((r) => [r._id, r.count]));
+
+        const projectCounts = toRecord(projectAgg);
+
+        response.status(200).json({
+          success: true,
+          data: {
+            activeIssueCount: facet.activeTotal[0]?.count ?? 0,
+            archivedIssueCount: facet.archivedTotal[0]?.count ?? 0,
+            activeProjectCount: projectCounts.ACTIVE ?? 0,
+            archivedProjectCount: projectCounts.ARCHIVED ?? 0,
+            byStatus: toRecord(facet.byStatus),
+            byPriority: toRecord(facet.byPriority),
+            byCategory: toRecord(facet.byCategory),
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   async function requireProjectContext(
     request: Request,
     response: Response,

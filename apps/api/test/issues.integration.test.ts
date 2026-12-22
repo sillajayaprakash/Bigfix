@@ -339,4 +339,68 @@ describe("Phase 4 issues", () => {
       });
     expect(archivedProjCreate.status).toBe(409);
   });
+
+  it("returns workspace summary counts for all 4 roles and 404 for non-members", async () => {
+    const admin = await createActor("SumAdmin");
+    const pm = await createActor("SumPM");
+    const dev = await createActor("SumDev");
+    const viewer = await createActor("SumViewer");
+    const outsider = await createActor("SumOutsider");
+
+    const { workspaceId, projectId } = await seedWorkspaceProject(admin, "SUM");
+    await addMember(workspaceId, pm, "PROJECT_MANAGER");
+    await addMember(workspaceId, dev, "DEVELOPER");
+    await addMember(workspaceId, viewer, "VIEWER");
+
+    const base = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues`;
+    const first = await request(app)
+      .post(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "Active issue",
+        type: "BUG",
+        category: "AUTHENTICATION",
+        priority: "HIGH",
+      });
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "To archive",
+        type: "TASK",
+        category: "PROJECTS",
+      });
+    expect(second.status).toBe(201);
+
+    const arch = await request(app)
+      .post(`${base}/${second.body.data.issue.id}/archive`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken);
+    expect(arch.status).toBe(200);
+
+    const summaryUrl = `/api/v1/workspaces/${workspaceId}/summary`;
+    const outsiderRes = await request(app)
+      .get(summaryUrl)
+      .set("Cookie", outsider.cookie);
+    expect(outsiderRes.status).toBe(404);
+
+    for (const actor of [admin, pm, dev, viewer]) {
+      const res = await request(app)
+        .get(summaryUrl)
+        .set("Cookie", actor.cookie);
+      expect(res.status).toBe(200);
+      expect(res.body.data.activeIssueCount).toBe(1);
+      expect(res.body.data.archivedIssueCount).toBe(1);
+      expect(res.body.data.byStatus.OPEN).toBe(1);
+      expect(res.body.data.byPriority.HIGH).toBe(1);
+      expect(res.body.data.byCategory.AUTHENTICATION).toBe(1);
+    }
+  });
 });
