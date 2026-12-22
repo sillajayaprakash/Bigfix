@@ -7,6 +7,7 @@ import {
   updateWorkspaceSchema,
 } from "@bugtrack/contracts";
 import { useEffect, useState, type FormEvent } from "react";
+import { IssuesPanel } from "./issues-panel";
 import styles from "./workspace-dashboard.module.css";
 
 const API_ORIGIN =
@@ -838,6 +839,15 @@ export default function WorkspaceDashboard({
                         </dd>
                       </div>
                     </dl>
+                    <IssuesPanel
+                      apiBaseUrl={API_ORIGIN}
+                      csrfToken={csrfToken}
+                      workspaceId={selectedProject.workspaceId}
+                      projectId={selectedProject.id}
+                      projectKey={selectedProject.key}
+                      projectStatus={selectedProject.status}
+                      canWrite={true}
+                    />
                     {canManage && selectedProject.status === "ACTIVE" && (
                       <div className={styles.detailActions}>
                         <button

@@ -1,0 +1,755 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  ISSUE_CATEGORIES,
+  ISSUE_PRIORITIES,
+  ISSUE_SEVERITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+  type IssueCategory,
+  type IssuePriority,
+  type IssueSeverity,
+  type IssueStatus,
+  type IssueType,
+} from "@bugtrack/contracts";
+import styles from "./workspace-dashboard.module.css";
+
+interface IssueRecord {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  issueKey: string;
+  title: string;
+  description: string;
+  type: IssueType;
+  category: IssueCategory;
+  categoryRevision: number;
+  status: IssueStatus;
+  priority: IssuePriority;
+  severity: IssueSeverity;
+  labels: string[];
+  reporterId: string;
+  assigneeId: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface IssueActivityRecord {
+  id: string;
+  issueId: string;
+  actorId: string;
+  action: "CREATED" | "UPDATED" | "ARCHIVED";
+  changes: Array<{
+    field: string;
+    oldValue: unknown;
+    newValue: unknown;
+  }>;
+  createdAt: string;
+}
+
+interface IssuesPanelProps {
+  apiBaseUrl: string;
+  csrfToken: string | null;
+  workspaceId: string;
+  projectId: string;
+  projectKey: string;
+  projectStatus: "ACTIVE" | "ARCHIVED";
+  canWrite: boolean;
+}
+
+export function IssuesPanel({
+  apiBaseUrl,
+  csrfToken,
+  workspaceId,
+  projectId,
+  projectKey,
+  projectStatus,
+  canWrite,
+}: IssuesPanelProps) {
+  const [issues, setIssues] = useState<IssueRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [type, setType] = useState<IssueType>("BUG");
+  const [category, setCategory] = useState<IssueCategory | "">("");
+  const [priority, setPriority] = useState<IssuePriority>("MEDIUM");
+  const [severity, setSeverity] = useState<IssueSeverity>("MINOR");
+  const [labelsInput, setLabelsInput] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const [selectedIssue, setSelectedIssue] = useState<IssueRecord | null>(null);
+  const [activities, setActivities] = useState<IssueActivityRecord[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const loadIssues = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      params.set("page", String(page));
+      params.set("limit", "20");
+      if (search.trim()) params.set("q", search.trim());
+      if (statusFilter) params.set("status", statusFilter);
+      if (categoryFilter) params.set("category", categoryFilter);
+      if (includeArchived) params.set("includeArchived", "true");
+
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues?${params.toString()}`,
+        { credentials: "include" },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to load issues.");
+        return;
+      }
+      setIssues(body.data.items);
+      setTotalPages(body.data.pagination.totalPages);
+    } catch {
+      setError("Network error while loading issues.");
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    apiBaseUrl,
+    workspaceId,
+    projectId,
+    page,
+    search,
+    statusFilter,
+    categoryFilter,
+    includeArchived,
+  ]);
+
+  useEffect(() => {
+    void loadIssues();
+  }, [loadIssues]);
+
+  useEffect(() => {
+    setSelectedIssue(null);
+    setActivities([]);
+    setPage(1);
+  }, [projectId]);
+
+  async function openIssueDetail(issueId: string) {
+    setDetailLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}`,
+        { credentials: "include" },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to load issue details.");
+        return;
+      }
+      setSelectedIssue(body.data.issue);
+      setActivities(body.data.activities);
+    } catch {
+      setError("Network error while loading issue details.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function handleCreate(event: FormEvent) {
+    event.preventDefault();
+    if (!category) {
+      setError("Please select a category.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const labels = labelsInput
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            title,
+            description,
+            type,
+            category,
+            priority,
+            severity,
+            labels,
+          }),
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to create issue.");
+        return;
+      }
+      setTitle("");
+      setDescription("");
+      setCategory("");
+      setLabelsInput("");
+      setShowCreate(false);
+      await loadIssues();
+      await openIssueDetail(body.data.issue.id);
+    } catch {
+      setError("Network error while creating issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleUpdateIssue(
+    patch: Partial<{
+      status: IssueStatus;
+      category: IssueCategory;
+      priority: IssuePriority;
+    }>,
+  ) {
+    if (!selectedIssue) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${selectedIssue.id}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            ...patch,
+            expectedUpdatedAt: selectedIssue.updatedAt,
+          }),
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to update issue.");
+        return;
+      }
+      await loadIssues();
+      await openIssueDetail(selectedIssue.id);
+    } catch {
+      setError("Network error while updating issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleArchiveIssue() {
+    if (!selectedIssue) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${selectedIssue.id}/archive`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to archive issue.");
+        return;
+      }
+      await loadIssues();
+      await openIssueDetail(selectedIssue.id);
+    } catch {
+      setError("Network error while archiving issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className={styles.panel} style={{ marginTop: "1.5rem" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.75rem",
+          marginBottom: "1rem",
+        }}
+      >
+        <div>
+          <h3 style={{ margin: 0 }}>Issues ({projectKey})</h3>
+          <p className={styles.muted} style={{ margin: "0.25rem 0 0" }}>
+            Track bugs, tasks, and features.
+          </p>
+        </div>
+        {canWrite && projectStatus === "ACTIVE" && (
+          <button
+            type="button"
+            className={styles.primaryButton}
+            onClick={() => setShowCreate((prev) => !prev)}
+          >
+            {showCreate ? "Cancel" : "New Issue"}
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <div className={styles.errorBanner} role="alert">
+          {error}
+        </div>
+      )}
+
+      {showCreate && (
+        <form
+          onSubmit={handleCreate}
+          style={{
+            display: "grid",
+            gap: "0.75rem",
+            padding: "1rem",
+            border: "1px solid var(--border, #2a2f3a)",
+            borderRadius: "8px",
+            marginBottom: "1rem",
+          }}
+        >
+          <label className={styles.fieldLabel}>
+            Title *
+            <input
+              className={styles.input}
+              type="text"
+              required
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Short summary of the issue"
+            />
+          </label>
+          <label className={styles.fieldLabel}>
+            Description
+            <textarea
+              className={styles.input}
+              rows={3}
+              maxLength={5000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Plain text details"
+            />
+          </label>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gap: "0.75rem",
+            }}
+          >
+            <label className={styles.fieldLabel}>
+              Type *
+              <select
+                className={styles.input}
+                value={type}
+                onChange={(e) => setType(e.target.value as IssueType)}
+              >
+                {ISSUE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.fieldLabel}>
+              Category *
+              <select
+                className={styles.input}
+                required
+                value={category}
+                onChange={(e) => setCategory(e.target.value as IssueCategory)}
+              >
+                <option value="">Select category...</option>
+                {ISSUE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.fieldLabel}>
+              Priority
+              <select
+                className={styles.input}
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as IssuePriority)}
+              >
+                {ISSUE_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.fieldLabel}>
+              Severity
+              <select
+                className={styles.input}
+                value={severity}
+                onChange={(e) => setSeverity(e.target.value as IssueSeverity)}
+              >
+                {ISSUE_SEVERITIES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className={styles.fieldLabel}>
+            Labels (comma-separated, max 10)
+            <input
+              className={styles.input}
+              type="text"
+              value={labelsInput}
+              onChange={(e) => setLabelsInput(e.target.value)}
+              placeholder="ui, auth"
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              disabled={submitting}
+            >
+              {submitting ? "Creating..." : "Create Issue"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "0.5rem",
+          marginBottom: "1rem",
+          alignItems: "center",
+        }}
+      >
+        <input
+          className={styles.input}
+          style={{ maxWidth: "220px" }}
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Search key or title..."
+        />
+        <select
+          className={styles.input}
+          style={{ maxWidth: "150px" }}
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All statuses</option>
+          {ISSUE_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <select
+          className={styles.input}
+          style={{ maxWidth: "200px" }}
+          value={categoryFilter}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All categories</option>
+          {ISSUE_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+          <input
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(e) => {
+              setIncludeArchived(e.target.checked);
+              setPage(1);
+            }}
+          />
+          <span>Show archived</span>
+        </label>
+      </div>
+
+      {loading ? (
+        <p className={styles.muted}>Loading issues...</p>
+      ) : issues.length === 0 ? (
+        <p className={styles.muted}>No issues found.</p>
+      ) : (
+        <div style={{ display: "grid", gap: "0.5rem" }}>
+          {issues.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => void openIssueDetail(item.id)}
+              style={{
+                textAlign: "left",
+                padding: "0.75rem 1rem",
+                borderRadius: "8px",
+                border:
+                  selectedIssue?.id === item.id
+                    ? "1px solid var(--accent, #6366f1)"
+                    : "1px solid var(--border, #2a2f3a)",
+                background: "transparent",
+                color: "inherit",
+                cursor: "pointer",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "0.75rem",
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <strong>{item.issueKey}</strong> — {item.title}
+                <div className={styles.muted} style={{ fontSize: "0.85rem" }}>
+                  {item.type} · {item.category} · {item.priority}
+                </div>
+              </div>
+              <span className={styles.badge}>
+                {item.archivedAt ? "ARCHIVED" : item.status}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div
+          style={{
+            display: "flex",
+            gap: "0.5rem",
+            marginTop: "0.75rem",
+            alignItems: "center",
+          }}
+        >
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            Previous
+          </button>
+          <span className={styles.muted}>
+            Page {page} of {totalPages}
+          </span>
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      {detailLoading && <p className={styles.muted}>Loading issue detail...</p>}
+
+      {selectedIssue && !detailLoading && (
+        <div
+          style={{
+            marginTop: "1.25rem",
+            padding: "1rem",
+            border: "1px solid var(--border, #2a2f3a)",
+            borderRadius: "8px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <h4 style={{ margin: 0 }}>
+                {selectedIssue.issueKey}: {selectedIssue.title}
+              </h4>
+              <p className={styles.muted} style={{ margin: "0.25rem 0" }}>
+                Type: {selectedIssue.type} · Priority: {selectedIssue.priority}{" "}
+                · Severity: {selectedIssue.severity}
+              </p>
+            </div>
+            {canWrite && !selectedIssue.archivedAt && (
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                disabled={submitting}
+                onClick={() => void handleArchiveIssue()}
+              >
+                Archive Issue
+              </button>
+            )}
+          </div>
+
+          <p style={{ whiteSpace: "pre-wrap", marginTop: "0.75rem" }}>
+            {selectedIssue.description || "No description provided."}
+          </p>
+
+          {selectedIssue.labels.length > 0 && (
+            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {selectedIssue.labels.map((label) => (
+                <span key={label} className={styles.badge}>
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <p
+            className={styles.muted}
+            style={{
+              marginTop: "0.75rem",
+              padding: "0.5rem 0.75rem",
+              borderRadius: "6px",
+              border: "1px dashed var(--border, #2a2f3a)",
+              fontSize: "0.85rem",
+            }}
+          >
+            AI category suggestions are unavailable for this deployment. You can
+            choose or change the category manually.
+          </p>
+
+          {canWrite && !selectedIssue.archivedAt && (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: "0.75rem",
+                marginTop: "0.75rem",
+              }}
+            >
+              <label className={styles.fieldLabel}>
+                Status
+                <select
+                  className={styles.input}
+                  disabled={submitting}
+                  value={selectedIssue.status}
+                  onChange={(e) =>
+                    void handleUpdateIssue({
+                      status: e.target.value as IssueStatus,
+                    })
+                  }
+                >
+                  {ISSUE_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.fieldLabel}>
+                Category
+                <select
+                  className={styles.input}
+                  disabled={submitting}
+                  value={selectedIssue.category}
+                  onChange={(e) =>
+                    void handleUpdateIssue({
+                      category: e.target.value as IssueCategory,
+                    })
+                  }
+                >
+                  {ISSUE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.fieldLabel}>
+                Priority
+                <select
+                  className={styles.input}
+                  disabled={submitting}
+                  value={selectedIssue.priority}
+                  onChange={(e) =>
+                    void handleUpdateIssue({
+                      priority: e.target.value as IssuePriority,
+                    })
+                  }
+                >
+                  {ISSUE_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+
+          <div style={{ marginTop: "1rem" }}>
+            <h5 style={{ margin: "0 0 0.5rem" }}>Activity History</h5>
+            {activities.length === 0 ? (
+              <p className={styles.muted}>No activity recorded.</p>
+            ) : (
+              <ul style={{ margin: 0, paddingLeft: "1.25rem" }}>
+                {activities.map((act) => (
+                  <li key={act.id} style={{ marginBottom: "0.35rem" }}>
+                    <strong>{act.action}</strong>{" "}
+                    <span className={styles.muted}>
+                      ({new Date(act.createdAt).toLocaleString()})
+                    </span>
+                    {act.changes.length > 0 && (
+                      <span>
+                        {" "}
+                        —{" "}
+                        {act.changes
+                          .map(
+                            (c) =>
+                              `${c.field}: ${String(c.oldValue ?? "none")} -> ${String(c.newValue ?? "none")}`,
+                          )
+                          .join(", ")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

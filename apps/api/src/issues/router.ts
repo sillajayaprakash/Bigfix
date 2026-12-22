@@ -14,7 +14,6 @@ import {
   type WorkspaceRole,
 } from "../auth/collections.js";
 import {
-  createAllowedOrigin,
   createAuthenticate,
   getAuthContext,
   requireCsrf,
@@ -92,7 +91,8 @@ function toActivityDto(doc: IssueActivityDocument) {
   };
 }
 
-export function createIssueRouter(db: Db, webOrigin: string): Router {
+export function createIssueRouter(db: Db, _webOrigin: string): Router {
+  void _webOrigin;
   const router = Router();
   const authenticate = createAuthenticate(db);
   const csrf = requireCsrf;
