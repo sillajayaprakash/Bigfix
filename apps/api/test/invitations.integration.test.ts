@@ -301,4 +301,45 @@ describe("Phase 3b invitations and member management", () => {
       expect(activity?.action).toBe("UPDATED");
     }
   });
+
+  it("saves invitation and returns emailSent: false when SMTP transport fails", async () => {
+    const failingApp = createApp(
+      undefined,
+      WEB_ORIGIN,
+      undefined,
+      undefined,
+      createInvitationRouter(db!, {
+        webOrigin: WEB_ORIGIN,
+        smtp: {
+          host: "127.0.0.1",
+          port: 1,
+          secure: false,
+          from: "BugTrack <no-reply@localhost>",
+        },
+      }),
+    );
+
+    const admin = await createActor("FailMailAdmin");
+    const { workspaceId } = await seedWorkspace(admin);
+
+    const inviteRes = await request(failingApp)
+      .post(`/api/v1/workspaces/${workspaceId}/invitations`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({ email: "failmail@example.test", role: "VIEWER" });
+
+    expect(inviteRes.status).toBe(201);
+    expect(inviteRes.body.data.emailSent).toBe(false);
+
+    const invitationId = inviteRes.body.data.invitation.id as string;
+    const resendRes = await request(failingApp)
+      .post(`/api/v1/workspaces/${workspaceId}/invitations/${invitationId}/resend`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken);
+
+    expect(resendRes.status).toBe(200);
+    expect(resendRes.body.data.emailSent).toBe(false);
+  });
 });
