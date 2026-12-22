@@ -196,6 +196,38 @@ export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 
+const commentContentSchema = z.string().trim().min(1).max(2000);
+const commentMentionsSchema = z
+  .array(objectIdStringSchema)
+  .max(10)
+  .default([]);
+
+export const createCommentSchema = z
+  .object({
+    content: commentContentSchema,
+    mentionedUserIds: commentMentionsSchema,
+  })
+  .strict();
+
+export const updateCommentSchema = z
+  .object({
+    content: commentContentSchema,
+  })
+  .strict();
+
+export const commentListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const notificationListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type CreateCommentInput = z.infer<typeof createCommentSchema>;
+export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;

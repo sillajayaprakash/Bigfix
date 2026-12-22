@@ -341,5 +341,39 @@ describe("Phase 3b invitations and member management", () => {
 
     expect(resendRes.status).toBe(200);
     expect(resendRes.body.data.emailSent).toBe(false);
+
+    // Non-ADMIN roles get 403 on resend
+    for (const role of ["PROJECT_MANAGER", "DEVELOPER", "VIEWER"] as const) {
+      const member = await createActor(`Resend${role}`);
+      await db!.collection<MembershipDocument>("memberships").insertOne({
+        _id: new ObjectId(),
+        workspaceId: new ObjectId(workspaceId),
+        userId: member.user._id,
+        role,
+        joinedAt: new Date(),
+      });
+      const forbiddenRes = await request(failingApp)
+        .post(
+          `/api/v1/workspaces/${workspaceId}/invitations/${invitationId}/resend`,
+        )
+        .set("Origin", WEB_ORIGIN)
+        .set("Cookie", member.cookie)
+        .set("X-CSRF-Token", member.csrfToken);
+      expect(forbiddenRes.status).toBe(403);
+    }
+
+    // Expired invitation cannot be resent (404)
+    await db!
+      .collection("invitations")
+      .updateOne(
+        { _id: new ObjectId(invitationId) },
+        { $set: { expiresAt: new Date(Date.now() - 1000) } },
+      );
+    const expiredResend = await request(failingApp)
+      .post(`/api/v1/workspaces/${workspaceId}/invitations/${invitationId}/resend`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken);
+    expect(expiredResend.status).toBe(404);
   });
 });

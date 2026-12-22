@@ -132,6 +132,33 @@ export interface InvitationDocument {
   updatedAt: Date;
 }
 
+export interface CommentDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  issueId: ObjectId;
+  authorId: ObjectId;
+  content: string;
+  mentionedUserIds: ObjectId[];
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NotificationDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  userId: ObjectId;
+  issueId: ObjectId;
+  commentId: ObjectId;
+  type: "COMMENT" | "MENTION";
+  title: string;
+  message: string;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
 export interface IssueActivityDocument {
   _id: ObjectId;
   workspaceId: ObjectId;
@@ -256,6 +283,19 @@ export async function ensureInvitationIndexes(db: Db): Promise<void> {
     db.collection<InvitationDocument>("invitations").createIndex(
       { normalizedEmail: 1, status: 1, expiresAt: 1 },
       { name: "invitations_email_status_expires" },
+    ),
+  ]);
+}
+
+export async function ensureCollaborationIndexes(db: Db): Promise<void> {
+  await Promise.all([
+    db.collection<CommentDocument>("comments").createIndex(
+      { issueId: 1, createdAt: 1 },
+      { name: "comments_issue_created" },
+    ),
+    db.collection<NotificationDocument>("notifications").createIndex(
+      { userId: 1, workspaceId: 1, readAt: 1, createdAt: -1 },
+      { name: "notifications_user_workspace_read_created" },
     ),
   ]);
 }
