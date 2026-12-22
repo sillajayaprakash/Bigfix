@@ -141,7 +141,7 @@ export function MembersPanel({
       setNotice(
         body.data.emailSent
           ? "Invitation created and sent via local Mailpit."
-          : "Invitation created (SMTP unavailable).",
+          : "Invitation was saved, but the email was not sent.",
       );
       await loadWorkspaceMembers();
     } catch {
@@ -180,6 +180,39 @@ export function MembersPanel({
       }
     } catch {
       setError(`Network error while trying to ${action} invitation.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResend(invitationId: string) {
+    if (!workspaceId) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/invitations/${invitationId}/resend`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to resend invitation.");
+        return;
+      }
+      setNotice(
+        body.data.emailSent
+          ? "Invitation email resent via local Mailpit."
+          : "Invitation was saved, but the email was not sent.",
+      );
+    } catch {
+      setError("Network error while resending invitation.");
     } finally {
       setBusy(false);
     }
@@ -408,14 +441,24 @@ export function MembersPanel({
                     <span>
                       {inv.email} ({inv.role})
                     </span>
-                    <button
-                      type="button"
-                      className={styles.secondaryButton}
-                      disabled={busy}
-                      onClick={() => void handleRevoke(inv.id)}
-                    >
-                      Revoke
-                    </button>
+                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                      <button
+                        type="button"
+                        className={styles.secondaryButton}
+                        disabled={busy}
+                        onClick={() => void handleResend(inv.id)}
+                      >
+                        Resend
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.secondaryButton}
+                        disabled={busy}
+                        onClick={() => void handleRevoke(inv.id)}
+                      >
+                        Revoke
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
