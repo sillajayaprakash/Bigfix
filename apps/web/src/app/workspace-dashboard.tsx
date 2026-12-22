@@ -9,6 +9,7 @@ import {
 import { useEffect, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
 import { MembersPanel } from "./members-panel";
+import { NotificationsBell } from "./notifications-bell";
 import styles from "./workspace-dashboard.module.css";
 
 const API_ORIGIN =
@@ -676,6 +677,11 @@ export default function WorkspaceDashboard({
               <span>{user.email}</span>
             </span>
           </div>
+          <NotificationsBell
+            apiBaseUrl={API_ORIGIN}
+            csrfToken={csrfToken}
+            workspaceId={selectedWorkspaceId}
+          />
           <button
             className={styles.secondaryButton}
             type="button"

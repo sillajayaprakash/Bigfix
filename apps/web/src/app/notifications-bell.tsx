@@ -1,0 +1,152 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { io } from "socket.io-client";
+import styles from "./workspace-dashboard.module.css";
+
+interface NotificationRecord {
+  id: string;
+  type: "COMMENT" | "MENTION";
+  title: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+interface NotificationsBellProps {
+  apiBaseUrl: string;
+  csrfToken: string | null;
+  workspaceId: string | null;
+}
+
+export function NotificationsBell({
+  apiBaseUrl,
+  csrfToken,
+  workspaceId,
+}: NotificationsBellProps) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<NotificationRecord[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadNotifications = useCallback(async () => {
+    if (!workspaceId) return;
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/notifications`,
+        { credentials: "include" },
+      );
+      const body = await res.json();
+      if (res.ok && body.success) {
+        setItems(body.data.items);
+        setUnreadCount(body.data.unreadCount);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  }, [apiBaseUrl, workspaceId]);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    const socket = io(apiBaseUrl, { withCredentials: true });
+    socket.on("connect", () => {
+      void loadNotifications();
+    });
+    socket.on("notification:created", () => {
+      void loadNotifications();
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, [apiBaseUrl, workspaceId, loadNotifications]);
+
+  async function handleMarkAllRead() {
+    if (!workspaceId) return;
+    await fetch(
+      `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/notifications/read-all`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+      },
+    );
+    await loadNotifications();
+  }
+
+  if (!workspaceId) return null;
+
+  return (
+    <div style={{ position: "relative" }}>
+      <button
+        type="button"
+        className={styles.secondaryButton}
+        aria-label={`Notifications (${unreadCount} unread)`}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        Bell ({unreadCount})
+      </button>
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            right: 0,
+            top: "100%",
+            marginTop: "0.4rem",
+            width: "min(320px, 90vw)",
+            padding: "0.75rem",
+            background: "var(--bg-panel, #161922)",
+            border: "1px solid var(--border, #2a2f3a)",
+            borderRadius: "8px",
+            zIndex: 30,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "0.5rem",
+            }}
+          >
+            <strong>Notifications</strong>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => void handleMarkAllRead()}
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+          {items.length === 0 ? (
+            <p className={styles.muted} style={{ margin: 0 }}>
+              No notifications.
+            </p>
+          ) : (
+            <ul
+              style={{
+                margin: 0,
+                paddingLeft: "1rem",
+                maxHeight: "240px",
+                overflowY: "auto",
+              }}
+            >
+              {items.slice(0, 10).map((n) => (
+                <li key={n.id} style={{ marginBottom: "0.35rem" }}>
+                  <strong>{n.title}</strong> — {n.message}{" "}
+                  {!n.readAt && <span className={styles.badge}>New</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
