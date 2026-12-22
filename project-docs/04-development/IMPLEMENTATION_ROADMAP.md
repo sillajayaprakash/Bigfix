@@ -30,7 +30,7 @@ Current authorization: Phase 3 workspace and project functionality only. This do
 ## Phase 3 — Workspace and projects
 - [x] Workspace creation and listing.
 - [x] Membership and roles.
-- [ ] Invitation lifecycle.
+- [x] Invitation lifecycle.
 - [x] Project create/list/read/update/archive (no hard delete).
 - [x] Authorization and workspace-isolation tests.
 

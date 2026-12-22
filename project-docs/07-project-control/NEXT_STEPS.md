@@ -1,7 +1,12 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Phases 1, 3, 4 (issues), and 5 (Core UI: Dashboard summary + Kanban) are implemented locally ($0, AI deferred, manual category required). No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+Phases 1, 3 (including 3b invitations & member management), 4 (issues), and 5 (Core UI: Dashboard summary + Kanban) are implemented locally ($0, AI deferred, manual category required). No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+
+## Latest implementation update — Phase 3b invitations & member management
+- Added `invitations` collection/indexes (no `tokenHash`, no TTL deletion) and `createInvitationSchema` / `updateMemberRoleSchema` (`0ed0f5b`).
+- Added invite, inbox, accept/decline, list/revoke, member list, role change, and remove/leave endpoints (`e2da5e4`) with atomic last-`ADMIN` protection and issue unassignment + activity logging on removal/leave.
+- Added isolation and concurrent last-`ADMIN` race tests (`13563f0`) and Members & Inbox UI (`4013c68`).
 
 ## Latest implementation update — Phase 5 Core UI
 - Fixed both low security findings (`15d6fe9`): replaced `expectedUpdatedAt` with integer `version` (`expectedVersion`) on issue updates/archive, and wired `canWrite` in `workspace-dashboard.tsx` to hide write controls from `VIEWER`s.
