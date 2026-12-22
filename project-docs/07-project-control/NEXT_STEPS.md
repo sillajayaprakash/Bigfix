@@ -1,7 +1,13 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Phases 1, 3 (including 3b invitations & member management), 4 (issues), and 5 (Core UI: Dashboard summary + Kanban) are implemented locally ($0, AI deferred, manual category required). No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+Phases 1, 3 (including 3b), 4, 5, and 6 (Collaboration: comments, notifications, single-process Socket.IO) are implemented locally ($0, AI deferred, manual category required). No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+
+## Latest implementation update — Phase 6 Collaboration
+- Installed exact `socket.io@4.8.4` and `socket.io-client@4.8.4` (`d92f0ef`, `pnpm audit` clean).
+- Added `comments` and `notifications` models/indexes + `resend` role/expiry tests (`c93cb10`).
+- Implemented comments/notifications API and Socket.IO hub (`6e9a5c3`): exact `WEB_ORIGIN` CORS, session-cookie auth without extending idle timer, `join`/`leave` with membership verification, ID-only events after DB write, and immediate socket disconnect on member removal/leave. Lost events are recovered by refetching over REST on reconnect.
+- Added collaboration & Socket.IO isolation tests (`950a6fd`) and Comments + Notifications UI (`af2a828`).
 
 ## Latest implementation update — Phase 3b invitations & member management
 - Added `invitations` collection/indexes (no `tokenHash`, no TTL deletion) and `createInvitationSchema` / `updateMemberRoleSchema` (`0ed0f5b`).
