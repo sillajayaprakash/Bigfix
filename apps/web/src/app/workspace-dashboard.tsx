@@ -8,6 +8,7 @@ import {
 } from "@bugtrack/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
+import { MembersPanel } from "./members-panel";
 import styles from "./workspace-dashboard.module.css";
 
 const API_ORIGIN =
@@ -847,6 +848,14 @@ export default function WorkspaceDashboard({
                       projectKey={selectedProject.key}
                       projectStatus={selectedProject.status}
                       canWrite={workspace ? workspace.role !== "VIEWER" : false}
+                    />
+                    <MembersPanel
+                      apiBaseUrl={API_ORIGIN}
+                      csrfToken={csrfToken}
+                      workspaceId={selectedProject.workspaceId}
+                      currentUserId={user.id}
+                      isAdmin={workspace ? workspace.role === "ADMIN" : false}
+                      onMembershipChanged={() => window.location.reload()}
                     />
                     {canManage && selectedProject.status === "ACTIVE" && (
                       <div className={styles.detailActions}>
