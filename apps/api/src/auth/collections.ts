@@ -83,8 +83,53 @@ export interface ProjectDocument {
   description?: string;
   createdBy: ObjectId;
   status: "ACTIVE" | "ARCHIVED";
+  nextIssueNumber?: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface IssueDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  issueKey: string;
+  title: string;
+  description: string;
+  type: "BUG" | "TASK" | "FEATURE";
+  category:
+    | "AUTHENTICATION"
+    | "WORKSPACES_MEMBERSHIPS"
+    | "PROJECTS"
+    | "ISSUES_WORKFLOWS"
+    | "COLLABORATION"
+    | "ATTACHMENTS"
+    | "DASHBOARD_ANALYTICS"
+    | "OTHER";
+  categoryRevision: number;
+  status: "OPEN" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  severity: "TRIVIAL" | "MINOR" | "MAJOR" | "CRITICAL" | "BLOCKER";
+  labels: string[];
+  reporterId: ObjectId;
+  assigneeId: ObjectId | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IssueActivityDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  issueId: ObjectId;
+  actorId: ObjectId;
+  action: "CREATED" | "UPDATED" | "ARCHIVED";
+  changes: Array<{
+    field: string;
+    oldValue: unknown;
+    newValue: unknown;
+  }>;
+  createdAt: Date;
 }
 
 export async function ensureAuthIndexes(db: Db): Promise<void> {
@@ -158,6 +203,31 @@ export async function ensureWorkspaceProjectIndexes(db: Db): Promise<void> {
     db.collection<ProjectDocument>("projects").createIndex(
       { workspaceId: 1, updatedAt: -1, _id: 1 },
       { name: "projects_workspace_updated" },
+    ),
+  ]);
+}
+
+export async function ensureIssueIndexes(db: Db): Promise<void> {
+  await Promise.all([
+    db.collection<IssueDocument>("issues").createIndex(
+      { projectId: 1, issueKey: 1 },
+      { unique: true, name: "issues_project_key_unique" },
+    ),
+    db.collection<IssueDocument>("issues").createIndex(
+      { workspaceId: 1, projectId: 1, updatedAt: -1, _id: 1 },
+      { name: "issues_workspace_project_updated" },
+    ),
+    db.collection<IssueDocument>("issues").createIndex(
+      { projectId: 1, status: 1, priority: 1 },
+      { name: "issues_project_status_priority" },
+    ),
+    db.collection<IssueDocument>("issues").createIndex(
+      { projectId: 1, assigneeId: 1, status: 1 },
+      { name: "issues_project_assignee_status" },
+    ),
+    db.collection<IssueActivityDocument>("issue_activities").createIndex(
+      { issueId: 1, createdAt: -1 },
+      { name: "issue_activities_issue_created" },
     ),
   ]);
 }

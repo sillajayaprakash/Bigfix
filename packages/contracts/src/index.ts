@@ -61,6 +61,111 @@ export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const ISSUE_TYPES = ["BUG", "TASK", "FEATURE"] as const;
+export const ISSUE_CATEGORIES = [
+  "AUTHENTICATION",
+  "WORKSPACES_MEMBERSHIPS",
+  "PROJECTS",
+  "ISSUES_WORKFLOWS",
+  "COLLABORATION",
+  "ATTACHMENTS",
+  "DASHBOARD_ANALYTICS",
+  "OTHER",
+] as const;
+export const ISSUE_STATUSES = [
+  "OPEN",
+  "IN_PROGRESS",
+  "IN_REVIEW",
+  "DONE",
+] as const;
+export const ISSUE_PRIORITIES = [
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
+] as const;
+export const ISSUE_SEVERITIES = [
+  "TRIVIAL",
+  "MINOR",
+  "MAJOR",
+  "CRITICAL",
+  "BLOCKER",
+] as const;
+
+export const issueTypeSchema = z.enum(ISSUE_TYPES);
+export const issueCategorySchema = z.enum(ISSUE_CATEGORIES);
+export const issueStatusSchema = z.enum(ISSUE_STATUSES);
+export const issuePrioritySchema = z.enum(ISSUE_PRIORITIES);
+export const issueSeveritySchema = z.enum(ISSUE_SEVERITIES);
+
+const issueTitleSchema = z.string().trim().min(1).max(200);
+const issueDescriptionSchema = z.string().trim().max(5000);
+const issueLabelsSchema = z
+  .array(z.string().trim().min(1).max(40))
+  .max(10);
+const objectIdStringSchema = z.string().regex(/^[0-9a-fA-F]{24}$/);
+
+export const createIssueSchema = z
+  .object({
+    title: issueTitleSchema,
+    description: issueDescriptionSchema.default(""),
+    type: issueTypeSchema,
+    category: issueCategorySchema,
+    priority: issuePrioritySchema.default("MEDIUM"),
+    severity: issueSeveritySchema.default("MINOR"),
+    labels: issueLabelsSchema.default([]),
+    assigneeId: objectIdStringSchema.nullable().optional(),
+  })
+  .strict();
+
+export const updateIssueSchema = z
+  .object({
+    title: issueTitleSchema.optional(),
+    description: issueDescriptionSchema.optional(),
+    type: issueTypeSchema.optional(),
+    category: issueCategorySchema.optional(),
+    status: issueStatusSchema.optional(),
+    priority: issuePrioritySchema.optional(),
+    severity: issueSeveritySchema.optional(),
+    labels: issueLabelsSchema.optional(),
+    assigneeId: objectIdStringSchema.nullable().optional(),
+    expectedUpdatedAt: z.string().datetime(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.description !== undefined ||
+      value.type !== undefined ||
+      value.category !== undefined ||
+      value.status !== undefined ||
+      value.priority !== undefined ||
+      value.severity !== undefined ||
+      value.labels !== undefined ||
+      value.assigneeId !== undefined,
+    { message: "At least one field must be provided for update." },
+  );
+
+export const issueListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: issueStatusSchema.optional(),
+  category: issueCategorySchema.optional(),
+  priority: issuePrioritySchema.optional(),
+  assigneeId: objectIdStringSchema.optional(),
+  includeArchived: z.coerce.boolean().default(false),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type IssueType = z.infer<typeof issueTypeSchema>;
+export type IssueCategory = z.infer<typeof issueCategorySchema>;
+export type IssueStatus = z.infer<typeof issueStatusSchema>;
+export type IssuePriority = z.infer<typeof issuePrioritySchema>;
+export type IssueSeverity = z.infer<typeof issueSeveritySchema>;
+export type CreateIssueInput = z.infer<typeof createIssueSchema>;
+export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;
+export type IssueListQuery = z.infer<typeof issueListQuerySchema>;
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
