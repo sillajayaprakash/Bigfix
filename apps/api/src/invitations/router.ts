@@ -704,6 +704,11 @@ export function createInvitationRouter(
             }
 
             if (target.role === "ADMIN" && parsed.data.role !== "ADMIN") {
+              await workspaces.updateOne(
+                { _id: ctx.workspace._id },
+                { $inc: { adminChangeCounter: 1 } },
+                { session },
+              );
               const adminCount = await memberships.countDocuments(
                 { workspaceId: ctx.workspace._id, role: "ADMIN" },
                 { session },
@@ -790,6 +795,11 @@ export function createInvitationRouter(
             }
 
             if (target.role === "ADMIN") {
+              await workspaces.updateOne(
+                { _id: ctx.workspace._id },
+                { $inc: { adminChangeCounter: 1 } },
+                { session },
+              );
               const adminCount = await memberships.countDocuments(
                 { workspaceId: ctx.workspace._id, role: "ADMIN" },
                 { session },

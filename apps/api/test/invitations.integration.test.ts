@@ -245,18 +245,18 @@ describe("Phase 3b invitations and member management", () => {
       updatedAt: now,
     });
 
-    // Concurrent last-ADMIN demote: both admins try to demote themselves at once
+    // Concurrent last-ADMIN demote: admin1 demotes admin2 while admin2 demotes admin1
     const [r1, r2] = await Promise.all([
       request(app)
-        .patch(`/api/v1/workspaces/${workspaceId}/members/${adminMembershipId}`)
+        .patch(
+          `/api/v1/workspaces/${workspaceId}/members/${admin2MembershipId.toHexString()}`,
+        )
         .set("Origin", WEB_ORIGIN)
         .set("Cookie", admin1.cookie)
         .set("X-CSRF-Token", admin1.csrfToken)
         .send({ role: "DEVELOPER" }),
       request(app)
-        .patch(
-          `/api/v1/workspaces/${workspaceId}/members/${admin2MembershipId.toHexString()}`,
-        )
+        .patch(`/api/v1/workspaces/${workspaceId}/members/${adminMembershipId}`)
         .set("Origin", WEB_ORIGIN)
         .set("Cookie", admin2.cookie)
         .set("X-CSRF-Token", admin2.csrfToken)
