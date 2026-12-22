@@ -246,35 +246,67 @@ describe("Phase 3b invitations and member management", () => {
       updatedAt: now,
     });
 
-    // Concurrent last-ADMIN demote: admin1 demotes admin2 while admin2 demotes admin1
-    const [r1, r2] = await Promise.all([
-      request(app)
-        .patch(
-          `/api/v1/workspaces/${workspaceId}/members/${admin2MembershipId.toHexString()}`,
-        )
-        .set("Origin", WEB_ORIGIN)
-        .set("Cookie", admin1.cookie)
-        .set("X-CSRF-Token", admin1.csrfToken)
-        .send({ role: "DEVELOPER" }),
-      request(app)
-        .patch(`/api/v1/workspaces/${workspaceId}/members/${adminMembershipId}`)
-        .set("Origin", WEB_ORIGIN)
-        .set("Cookie", admin2.cookie)
-        .set("X-CSRF-Token", admin2.csrfToken)
-        .send({ role: "DEVELOPER" }),
-    ]);
+    // Concurrent last-ADMIN demote: repeat 20 times to prove invariant never breaks
+    for (let i = 0; i < 20; i += 1) {
+      await db!
+        .collection<MembershipDocument>("memberships")
+        .updateMany(
+          { workspaceId: new ObjectId(workspaceId) },
+          { $set: { role: "ADMIN" } },
+        );
 
-    const statuses = [r1.status, r2.status].sort();
-    expect(statuses).toEqual([200, 409]);
+      const [r1, r2] = await Promise.all([
+        request(app)
+          .patch(
+            `/api/v1/workspaces/${workspaceId}/members/${admin2MembershipId.toHexString()}`,
+          )
+          .set("Origin", WEB_ORIGIN)
+          .set("Cookie", admin1.cookie)
+          .set("X-CSRF-Token", admin1.csrfToken)
+          .send({ role: "DEVELOPER" }),
+        request(app)
+          .patch(`/api/v1/workspaces/${workspaceId}/members/${adminMembershipId}`)
+          .set("Origin", WEB_ORIGIN)
+          .set("Cookie", admin2.cookie)
+          .set("X-CSRF-Token", admin2.csrfToken)
+          .send({ role: "DEVELOPER" }),
+      ]);
 
-    // Ensure at least one ADMIN remains
-    const remainingAdmins = await db!
-      .collection<MembershipDocument>("memberships")
-      .countDocuments({
-        workspaceId: new ObjectId(workspaceId),
-        role: "ADMIN",
-      });
-    expect(remainingAdmins).toBe(1);
+      const statuses = [r1.status, r2.status].sort();
+      expect(statuses[0]).toBe(200);
+      expect([403, 409]).toContain(statuses[1]);
+
+      const remainingAdmins = await db!
+        .collection<MembershipDocument>("memberships")
+        .countDocuments({
+          workspaceId: new ObjectId(workspaceId),
+          role: "ADMIN",
+        });
+      expect(remainingAdmins).toBe(1);
+    }
+
+    // Deterministic 409 test: single remaining ADMIN tries to demote or remove themselves
+    const onlyAdmin =
+      (await db!
+        .collection<MembershipDocument>("memberships")
+        .findOne({ _id: new ObjectId(adminMembershipId) }))?.role === "ADMIN"
+        ? { actor: admin1, membershipId: adminMembershipId }
+        : { actor: admin2, membershipId: admin2MembershipId.toHexString() };
+
+    const selfDemote = await request(app)
+      .patch(`/api/v1/workspaces/${workspaceId}/members/${onlyAdmin.membershipId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", onlyAdmin.actor.cookie)
+      .set("X-CSRF-Token", onlyAdmin.actor.csrfToken)
+      .send({ role: "DEVELOPER" });
+    expect(selfDemote.status).toBe(409);
+
+    const selfRemove = await request(app)
+      .delete(`/api/v1/workspaces/${workspaceId}/members/${onlyAdmin.membershipId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", onlyAdmin.actor.cookie)
+      .set("X-CSRF-Token", onlyAdmin.actor.csrfToken);
+    expect(selfRemove.status).toBe(409);
 
     // If admin1 is still ADMIN, remove admin2 and verify issue unassignment
     const admin1Member = await db!

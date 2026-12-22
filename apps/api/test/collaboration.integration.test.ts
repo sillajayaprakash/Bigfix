@@ -21,9 +21,12 @@ import {
 } from "../src/auth/collections.js";
 import { createOpaqueToken, hashToken } from "../src/auth/crypto.js";
 import { SESSION_COOKIE } from "../src/auth/middleware.js";
+import { createAuthRouter } from "../src/auth/router.js";
 import { createCollaborationRouter } from "../src/collaboration/router.js";
 import { createInvitationRouter } from "../src/invitations/router.js";
+import { createIssueRouter } from "../src/issues/router.js";
 import { createRealtimeHub, type RealtimeHub } from "../src/realtime/socket.js";
+import { createWorkspaceProjectRouter } from "../src/workspaces/router.js";
 
 const WEB_ORIGIN = "http://127.0.0.1:3000";
 const TEST_URI =
@@ -46,6 +49,22 @@ describe("Phase 6 collaboration and Socket.IO", () => {
   let realtime: RealtimeHub | undefined;
   let baseUrl = "";
 
+  function waitForEvent<T>(
+    socket: ReturnType<typeof ioClient>,
+    event: string,
+    timeoutMs = 3000,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`Timed out waiting for socket event "${event}"`));
+      }, timeoutMs);
+      socket.once(event, (payload: T) => {
+        clearTimeout(timer);
+        resolve(payload);
+      });
+    });
+  }
+
   beforeAll(async () => {
     client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
     await client.connect();
@@ -56,11 +75,23 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     await ensureInvitationIndexes(db);
     await ensureCollaborationIndexes(db);
 
-    const app = createApp(undefined, WEB_ORIGIN);
-    httpServer = createServer(app);
+    const appHolder: { app?: ReturnType<typeof createApp> } = {};
+    httpServer = createServer((req, res) => {
+      if (appHolder.app) appHolder.app(req, res);
+    });
     realtime = createRealtimeHub(httpServer, db, WEB_ORIGIN);
-    app.use("/api/v1", createInvitationRouter(db, { webOrigin: WEB_ORIGIN, realtime }));
-    app.use("/api/v1", createCollaborationRouter(db, realtime));
+    appHolder.app = createApp(
+      createAuthRouter(db, {
+        encryptionKey: Buffer.alloc(32, 7),
+        webOrigin: WEB_ORIGIN,
+        emailDeliveryConfigured: false,
+      }),
+      WEB_ORIGIN,
+      createWorkspaceProjectRouter(db, WEB_ORIGIN),
+      createIssueRouter(db, WEB_ORIGIN),
+      createInvitationRouter(db, { webOrigin: WEB_ORIGIN, realtime }),
+      createCollaborationRouter(db, realtime),
+    );
 
     await new Promise<void>((resolve) => {
       httpServer!.listen(0, "127.0.0.1", () => resolve());
@@ -327,23 +358,28 @@ describe("Phase 6 collaboration and Socket.IO", () => {
       dev.expiresAt.getTime(),
     );
 
-    devSocket.emit("join", { type: "issue", id: issueId });
-    await new Promise((r) => setTimeout(r, 50));
+    const joinAck = await new Promise<{ ok: boolean }>((resolve) => {
+      devSocket.emit("join", { type: "issue", id: issueId }, resolve);
+    });
+    expect(joinAck.ok).toBe(true);
 
-    const receivedEvents: unknown[] = [];
-    devSocket.on("comment:created", (payload) => receivedEvents.push(payload));
+    const eventPromise = waitForEvent<{
+      workspaceId: string;
+      projectId: string;
+      issueId: string;
+    }>(devSocket, "comment:created");
 
     const commentsUrl = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/comments`;
-    await request(baseUrl)
+    const commentRes = await request(baseUrl)
       .post(commentsUrl)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", admin.cookie)
       .set("X-CSRF-Token", admin.csrfToken)
       .send({ content: "Hello realtime" });
+    expect(commentRes.status).toBe(201);
 
-    await new Promise((r) => setTimeout(r, 100));
-    expect(receivedEvents).toHaveLength(1);
-    expect(receivedEvents[0]).toMatchObject({
+    const receivedEvent = await eventPromise;
+    expect(receivedEvent).toMatchObject({
       workspaceId,
       projectId,
       issueId,
@@ -353,9 +389,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     const devMembership = membershipDocs.find((m) =>
       m.userId.equals(dev.user._id),
     )!;
-    const disconnectedPromise = new Promise<void>((resolve) =>
-      devSocket.on("disconnect", () => resolve()),
-    );
+    const disconnectedPromise = waitForEvent<void>(devSocket, "disconnect");
 
     const removeRes = await request(baseUrl)
       .delete(
@@ -367,14 +401,17 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     expect(removeRes.status).toBe(200);
     await disconnectedPromise;
 
+    let receivedAfterRemoval = false;
+    devSocket.on("comment:created", () => {
+      receivedAfterRemoval = true;
+    });
     await request(baseUrl)
       .post(commentsUrl)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", admin.cookie)
       .set("X-CSRF-Token", admin.csrfToken)
       .send({ content: "After removal" });
-    await new Promise((r) => setTimeout(r, 100));
-    expect(receivedEvents).toHaveLength(1);
+    expect(receivedAfterRemoval).toBe(false);
 
     devSocket.close();
   });

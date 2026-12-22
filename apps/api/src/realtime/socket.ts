@@ -127,33 +127,51 @@ export function createRealtimeHub(
       return eventCount <= 60;
     };
 
-    socket.on("join", async (payload: unknown) => {
-      if (!checkRateLimit()) return;
-      if (!payload || typeof payload !== "object") return;
-      const { type, id } = payload as { type?: unknown; id?: unknown };
-      if (!isValidObjectId(id)) return;
+    socket.on(
+      "join",
+      async (payload: unknown, ack?: (res: { ok: boolean }) => void) => {
+        if (!checkRateLimit()) {
+          ack?.({ ok: false });
+          return;
+        }
+        if (!payload || typeof payload !== "object") {
+          ack?.({ ok: false });
+          return;
+        }
+        const { type, id } = payload as { type?: unknown; id?: unknown };
+        if (!isValidObjectId(id)) {
+          ack?.({ ok: false });
+          return;
+        }
 
-      const userObjectId = new ObjectId(userId);
-      if (type === "workspace") {
-        const membership = await memberships.findOne({
-          workspaceId: new ObjectId(id),
-          userId: userObjectId,
-        });
-        if (membership) {
-          void socket.join(`workspace:${id}`);
+        const userObjectId = new ObjectId(userId);
+        if (type === "workspace") {
+          const membership = await memberships.findOne({
+            workspaceId: new ObjectId(id),
+            userId: userObjectId,
+          });
+          if (membership) {
+            await socket.join(`workspace:${id}`);
+            ack?.({ ok: true });
+            return;
+          }
+        } else if (type === "issue") {
+          const issue = await issues.findOne({ _id: new ObjectId(id) });
+          if (issue) {
+            const membership = await memberships.findOne({
+              workspaceId: issue.workspaceId,
+              userId: userObjectId,
+            });
+            if (membership) {
+              await socket.join(`issue:${id}`);
+              ack?.({ ok: true });
+              return;
+            }
+          }
         }
-      } else if (type === "issue") {
-        const issue = await issues.findOne({ _id: new ObjectId(id) });
-        if (!issue) return;
-        const membership = await memberships.findOne({
-          workspaceId: issue.workspaceId,
-          userId: userObjectId,
-        });
-        if (membership) {
-          void socket.join(`issue:${id}`);
-        }
-      }
-    });
+        ack?.({ ok: false });
+      },
+    );
 
     socket.on("leave", (payload: unknown) => {
       if (!checkRateLimit()) return;
