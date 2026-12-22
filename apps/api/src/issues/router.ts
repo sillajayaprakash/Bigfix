@@ -74,6 +74,7 @@ function toIssueDto(doc: IssueDocument) {
     labels: doc.labels,
     reporterId: doc.reporterId.toHexString(),
     assigneeId: doc.assigneeId ? doc.assigneeId.toHexString() : null,
+    version: doc.version ?? 1,
     archivedAt: doc.archivedAt ? doc.archivedAt.toISOString() : null,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
@@ -319,6 +320,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
               labels: parsed.data.labels,
               reporterId: ctx.userId,
               assigneeId: assigneeObjectId,
+              version: 1,
               archivedAt: null,
               createdAt: now,
               updatedAt: now,
@@ -461,8 +463,8 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           return;
         }
 
-        const expectedDate = new Date(parsed.data.expectedUpdatedAt);
-        if (existing.updatedAt.getTime() !== expectedDate.getTime()) {
+        const currentVersion = existing.version ?? 1;
+        if (currentVersion !== parsed.data.expectedVersion) {
           sendError(
             response,
             409,
@@ -552,10 +554,10 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         const updated = await issues.findOneAndUpdate(
           {
             _id: existing._id,
-            updatedAt: existing.updatedAt,
+            $or: [{ version: currentVersion }, { version: { $exists: false } }],
             archivedAt: null,
           },
-          { $set: updates },
+          { $set: updates, $inc: { version: 1 } },
           { returnDocument: "after" },
         );
 
@@ -637,7 +639,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         const now = new Date();
         const archived = await issues.findOneAndUpdate(
           { _id: existing._id, archivedAt: null },
-          { $set: { archivedAt: now, updatedAt: now } },
+          { $set: { archivedAt: now, updatedAt: now }, $inc: { version: 1 } },
           { returnDocument: "after" },
         );
 

@@ -129,7 +129,7 @@ export const updateIssueSchema = z
     severity: issueSeveritySchema.optional(),
     labels: issueLabelsSchema.optional(),
     assigneeId: objectIdStringSchema.nullable().optional(),
-    expectedUpdatedAt: z.string().datetime(),
+    expectedVersion: z.number().int().min(1),
   })
   .strict()
   .refine(

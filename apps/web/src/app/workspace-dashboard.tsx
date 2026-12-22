@@ -846,7 +846,7 @@ export default function WorkspaceDashboard({
                       projectId={selectedProject.id}
                       projectKey={selectedProject.key}
                       projectStatus={selectedProject.status}
-                      canWrite={true}
+                      canWrite={workspace ? workspace.role !== "VIEWER" : false}
                     />
                     {canManage && selectedProject.status === "ACTIVE" && (
                       <div className={styles.detailActions}>

@@ -277,7 +277,7 @@ describe("Phase 4 issues", () => {
     expect(searchRes.status).toBe(200);
     expect(searchRes.body.data.items).toHaveLength(1);
 
-    // Valid PATCH with expectedUpdatedAt
+    // Valid PATCH with expectedVersion
     const patch1 = await request(app)
       .patch(`${base}/${issue.id}`)
       .set("Origin", WEB_ORIGIN)
@@ -285,12 +285,13 @@ describe("Phase 4 issues", () => {
       .set("X-CSRF-Token", admin.csrfToken)
       .send({
         status: "IN_REVIEW",
-        expectedUpdatedAt: issue.updatedAt,
+        expectedVersion: issue.version,
       });
     expect(patch1.status).toBe(200);
     expect(patch1.body.data.issue.status).toBe("IN_REVIEW");
+    expect(patch1.body.data.issue.version).toBe(2);
 
-    // Stale expectedUpdatedAt returns 409 CONFLICT
+    // Stale expectedVersion returns 409 CONFLICT
     const stalePatch = await request(app)
       .patch(`${base}/${issue.id}`)
       .set("Origin", WEB_ORIGIN)
@@ -298,7 +299,7 @@ describe("Phase 4 issues", () => {
       .set("X-CSRF-Token", admin.csrfToken)
       .send({
         status: "DONE",
-        expectedUpdatedAt: issue.updatedAt,
+        expectedVersion: issue.version,
       });
     expect(stalePatch.status).toBe(409);
 
@@ -318,7 +319,7 @@ describe("Phase 4 issues", () => {
       .set("X-CSRF-Token", admin.csrfToken)
       .send({
         title: "Should fail",
-        expectedUpdatedAt: archiveRes.body.data.issue.updatedAt,
+        expectedVersion: archiveRes.body.data.issue.version,
       });
     expect(editArchived.status).toBe(409);
 

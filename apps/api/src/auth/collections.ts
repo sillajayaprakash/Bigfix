@@ -112,6 +112,7 @@ export interface IssueDocument {
   labels: string[];
   reporterId: ObjectId;
   assigneeId: ObjectId | null;
+  version: number;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

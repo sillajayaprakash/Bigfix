@@ -31,6 +31,7 @@ interface IssueRecord {
   labels: string[];
   reporterId: string;
   assigneeId: string | null;
+  version: number;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -237,7 +238,7 @@ export function IssuesPanel({
           },
           body: JSON.stringify({
             ...patch,
-            expectedUpdatedAt: selectedIssue.updatedAt,
+            expectedVersion: selectedIssue.version,
           }),
         },
       );
