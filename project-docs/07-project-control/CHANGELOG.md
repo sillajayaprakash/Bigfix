@@ -5,6 +5,7 @@ Track notable product, architecture, and documentation changes.
 ## 2026-12-22 — Phase 5 Core UI (Dashboard + Kanban)
 - Fixed low security findings: integer `version` optimistic locking and `VIEWER` write-control hiding (`15d6fe9`).
 - Added workspace summary aggregation endpoint + 4-role/isolation tests (`5e39421`) and Dashboard + Kanban UI (`ec66958`).
+- Owner tested Phase 5 and confirmed it works.
 
 ## 2026-12-22 — Phase 4 issues implementation
 - Recorded DSD-022 (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`, default `OPEN`).

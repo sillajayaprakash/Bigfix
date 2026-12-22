@@ -7,6 +7,7 @@ Phases 1, 3, 4 (issues), and 5 (Core UI: Dashboard summary + Kanban) are impleme
 - Fixed both low security findings (`15d6fe9`): replaced `expectedUpdatedAt` with integer `version` (`expectedVersion`) on issue updates/archive, and wired `canWrite` in `workspace-dashboard.tsx` to hide write controls from `VIEWER`s.
 - Added `GET /api/v1/workspaces/:workspaceId/summary` (`5e39421`) using real MongoDB aggregations (active counts by status/priority/category plus separate `archivedIssueCount`), with cross-workspace `404` and 4-role tests.
 - Added Dashboard summary view and 4-column Kanban board (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`) with keyboard-accessible move controls, optional drag-and-drop, and `409` reload handling (`ec66958`).
+- Owner tested Phase 5 manually and confirmed it works.
 
 ## Latest implementation update — Phase 4 issues
 - Added `issues` and `issue_activities` collections/indexes, atomic `nextIssueNumber` key allocation (`PROJECT_KEY-N`) in a MongoDB transaction, and `DSD-022` workflow statuses (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`).
