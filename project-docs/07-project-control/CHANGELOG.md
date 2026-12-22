@@ -4,6 +4,7 @@ Track notable product, architecture, and documentation changes.
 
 ## 2026-12-22 — Phase 3b invitations & member management
 - Implemented invitations (no `tokenHash`, verified-email inbox/accept/decline, Mailpit), member list, `ADMIN` role changes, remove/leave with issue unassignment, atomic last-`ADMIN` protection, tests, and UI (`0ed0f5b`, `e2da5e4`, `13563f0`, `4013c68`).
+- Owner completed two-account manual test for Phase 3b and confirmed it passed.
 
 ## 2026-12-22 — Phase 5 Core UI (Dashboard + Kanban)
 - Fixed low security findings: integer `version` optimistic locking and `VIEWER` write-control hiding (`15d6fe9`).
