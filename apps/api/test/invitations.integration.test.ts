@@ -17,6 +17,7 @@ import {
   type WorkspaceDocument,
 } from "../src/auth/collections.js";
 import { createOpaqueToken, hashToken } from "../src/auth/crypto.js";
+import { SESSION_COOKIE } from "../src/auth/middleware.js";
 import { createInvitationRouter } from "../src/invitations/router.js";
 
 const WEB_ORIGIN = "http://127.0.0.1:3000";
@@ -91,7 +92,7 @@ describe("Phase 3b invitations and member management", () => {
     await db!.collection<SessionDocument>("sessions").insertOne(session);
     return {
       user,
-      cookie: `bugtrack_session=${token}`,
+      cookie: `${SESSION_COOKIE}=${token}`,
       csrfToken,
     };
   }
