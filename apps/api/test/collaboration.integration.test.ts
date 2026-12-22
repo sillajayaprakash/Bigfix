@@ -85,6 +85,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
         encryptionKey: Buffer.alloc(32, 7),
         webOrigin: WEB_ORIGIN,
         emailDeliveryConfigured: false,
+        realtime,
       }),
       WEB_ORIGIN,
       createWorkspaceProjectRouter(db, WEB_ORIGIN),
@@ -414,5 +415,57 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     expect(receivedAfterRemoval).toBe(false);
 
     devSocket.close();
+  });
+
+  it("disconnects sockets on logout and on session expiry", async () => {
+    const admin = await createActor("ExpAdmin");
+    const dev = await createActor("ExpDev");
+    const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(admin, [
+      { actor: dev, role: "DEVELOPER" },
+    ]);
+
+    // 1. Logout disconnects socket
+    const devSocket = ioClient(baseUrl, {
+      extraHeaders: { Origin: WEB_ORIGIN, Cookie: dev.cookie },
+    });
+    await waitForEvent<void>(devSocket, "connect");
+    const logoutDisconnect = waitForEvent<void>(devSocket, "disconnect");
+
+    const logoutRes = await request(baseUrl)
+      .post("/api/v1/auth/logout")
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", dev.cookie)
+      .set("X-CSRF-Token", dev.csrfToken);
+    expect(logoutRes.status).toBe(204);
+    await logoutDisconnect;
+    devSocket.close();
+
+    // 2. Short-lived session expires and disconnects socket
+    const shortUser = await createActor("ShortUser");
+    await db!.collection<SessionDocument>("sessions").updateOne(
+      { _id: shortUser.sessionId },
+      { $set: { expiresAt: new Date(Date.now() + 150) } },
+    );
+
+    const shortSocket = ioClient(baseUrl, {
+      extraHeaders: { Origin: WEB_ORIGIN, Cookie: shortUser.cookie },
+    });
+    await waitForEvent<void>(shortSocket, "connect");
+    await waitForEvent<void>(shortSocket, "disconnect", 3000);
+
+    let receivedAfterExpiry = false;
+    shortSocket.on("comment:created", () => {
+      receivedAfterExpiry = true;
+    });
+    await request(baseUrl)
+      .post(
+        `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/comments`,
+      )
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({ content: "After expiry" });
+    expect(receivedAfterExpiry).toBe(false);
+    shortSocket.close();
   });
 });

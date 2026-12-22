@@ -44,10 +44,13 @@ const ARGON2_OPTIONS: HashOptions = {
   hashLength: 32,
 };
 
+import type { RealtimeHub } from "../realtime/socket.js";
+
 interface AuthRouterOptions {
   encryptionKey: Buffer;
   webOrigin: string;
   emailDeliveryConfigured: boolean;
+  realtime?: RealtimeHub;
 }
 
 class InvalidVerificationTokenError extends Error {}
@@ -398,6 +401,7 @@ export function createAuthRouter(db: Db, options: AuthRouterOptions): Router {
       }
 
       await sessions.deleteOne({ _id: auth.session._id });
+      options.realtime?.disconnectSessionSockets(auth.session._id.toHexString());
       clearSessionCookie(response);
       response.status(204).end();
     },

@@ -34,6 +34,7 @@ export interface RealtimeHub {
   emitToIssue: (issueId: string, event: string, payload: unknown) => void;
   emitToUser: (userId: string, event: string, payload: unknown) => void;
   disconnectUserSockets: (userId: string) => void;
+  disconnectSessionSockets: (sessionId: string) => void;
   close: () => Promise<void>;
 }
 
@@ -56,6 +57,7 @@ export function createRealtimeHub(
   const issues = db.collection<IssueDocument>("issues");
 
   const socketsByUser = new Map<string, Set<Socket>>();
+  const socketsBySession = new Map<string, Set<Socket>>();
 
   io.use(async (socket, next) => {
     try {
@@ -97,6 +99,10 @@ export function createRealtimeHub(
 
       socket.data.userId = user._id.toHexString();
       socket.data.sessionId = session._id.toHexString();
+      socket.data.sessionExpiresAtMs = Math.min(
+        session.expiresAt.getTime(),
+        session.absoluteExpiresAt.getTime(),
+      );
       next();
     } catch {
       next(new Error("UNAUTHORIZED"));
@@ -105,6 +111,8 @@ export function createRealtimeHub(
 
   io.on("connection", (socket) => {
     const userId = socket.data.userId as string;
+    const sessionId = socket.data.sessionId as string;
+    const sessionExpiresAtMs = socket.data.sessionExpiresAtMs as number;
     void socket.join(`user:${userId}`);
 
     let userSockets = socketsByUser.get(userId);
@@ -113,6 +121,19 @@ export function createRealtimeHub(
       socketsByUser.set(userId, userSockets);
     }
     userSockets.add(socket);
+
+    let sessionSockets = socketsBySession.get(sessionId);
+    if (!sessionSockets) {
+      sessionSockets = new Set();
+      socketsBySession.set(sessionId, sessionSockets);
+    }
+    sessionSockets.add(socket);
+
+    const msUntilExpiry = Math.max(0, sessionExpiresAtMs - Date.now());
+    const expiryTimer = setTimeout(
+      () => socket.disconnect(true),
+      Math.min(msUntilExpiry, 2_147_483_647),
+    );
 
     let eventCount = 0;
     let windowStart = Date.now();
@@ -141,6 +162,18 @@ export function createRealtimeHub(
         const { type, id } = payload as { type?: unknown; id?: unknown };
         if (!isValidObjectId(id)) {
           ack?.({ ok: false });
+          return;
+        }
+
+        const now = new Date();
+        const activeSession = await sessions.findOne({
+          _id: new ObjectId(sessionId),
+          expiresAt: { $gt: now },
+          absoluteExpiresAt: { $gt: now },
+        });
+        if (!activeSession) {
+          ack?.({ ok: false });
+          socket.disconnect(true);
           return;
         }
 
@@ -186,11 +219,19 @@ export function createRealtimeHub(
     });
 
     socket.on("disconnect", () => {
+      clearTimeout(expiryTimer);
       const set = socketsByUser.get(userId);
       if (set) {
         set.delete(socket);
         if (set.size === 0) {
           socketsByUser.delete(userId);
+        }
+      }
+      const sessSet = socketsBySession.get(sessionId);
+      if (sessSet) {
+        sessSet.delete(socket);
+        if (sessSet.size === 0) {
+          socketsBySession.delete(sessionId);
         }
       }
     });
@@ -214,6 +255,15 @@ export function createRealtimeHub(
           sock.disconnect(true);
         }
         socketsByUser.delete(userId);
+      }
+    },
+    disconnectSessionSockets(sessionId) {
+      const set = socketsBySession.get(sessionId);
+      if (set) {
+        for (const sock of set) {
+          sock.disconnect(true);
+        }
+        socketsBySession.delete(sessionId);
       }
     },
     async close() {
