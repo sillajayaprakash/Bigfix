@@ -50,6 +50,16 @@ interface IssueActivityRecord {
   createdAt: string;
 }
 
+interface WorkspaceSummary {
+  activeIssueCount: number;
+  archivedIssueCount: number;
+  activeProjectCount: number;
+  archivedProjectCount: number;
+  byStatus: Record<string, number>;
+  byPriority: Record<string, number>;
+  byCategory: Record<string, number>;
+}
+
 interface IssuesPanelProps {
   apiBaseUrl: string;
   csrfToken: string | null;
@@ -92,6 +102,11 @@ export function IssuesPanel({
   const [selectedIssue, setSelectedIssue] = useState<IssueRecord | null>(null);
   const [activities, setActivities] = useState<IssueActivityRecord[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "kanban" | "dashboard">(
+    "list",
+  );
+  const [summary, setSummary] = useState<WorkspaceSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
 
   const loadIssues = useCallback(async () => {
     setLoading(true);
@@ -141,6 +156,76 @@ export function IssuesPanel({
     setActivities([]);
     setPage(1);
   }, [projectId]);
+
+  const loadSummary = useCallback(async () => {
+    setSummaryLoading(true);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/summary`,
+        { credentials: "include" },
+      );
+      const body = await res.json();
+      if (res.ok && body.success) {
+        setSummary(body.data);
+      }
+    } catch {
+      // Handled by main error banner if needed
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [apiBaseUrl, workspaceId]);
+
+  useEffect(() => {
+    if (viewMode === "dashboard") {
+      void loadSummary();
+    }
+  }, [viewMode, loadSummary]);
+
+  async function handleMoveIssue(issue: IssueRecord, nextStatus: IssueStatus) {
+    if (issue.status === nextStatus || issue.archivedAt) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issue.id}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            status: nextStatus,
+            expectedVersion: issue.version,
+          }),
+        },
+      );
+      const body = await res.json();
+      if (res.status === 409) {
+        setError(
+          "This issue was updated by someone else. The board has been reloaded.",
+        );
+        await loadIssues();
+        if (selectedIssue?.id === issue.id) {
+          await openIssueDetail(issue.id);
+        }
+        return;
+      }
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to move issue.");
+        return;
+      }
+      await loadIssues();
+      if (selectedIssue?.id === issue.id) {
+        await openIssueDetail(issue.id);
+      }
+    } catch {
+      setError("Network error while moving issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function openIssueDetail(issueId: string) {
     setDetailLoading(true);
@@ -303,15 +388,50 @@ export function IssuesPanel({
             Track bugs, tasks, and features.
           </p>
         </div>
-        {canWrite && projectStatus === "ACTIVE" && (
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
           <button
             type="button"
-            className={styles.primaryButton}
-            onClick={() => setShowCreate((prev) => !prev)}
+            className={
+              viewMode === "list"
+                ? styles.primaryButton
+                : styles.secondaryButton
+            }
+            onClick={() => setViewMode("list")}
           >
-            {showCreate ? "Cancel" : "New Issue"}
+            List
           </button>
-        )}
+          <button
+            type="button"
+            className={
+              viewMode === "kanban"
+                ? styles.primaryButton
+                : styles.secondaryButton
+            }
+            onClick={() => setViewMode("kanban")}
+          >
+            Kanban
+          </button>
+          <button
+            type="button"
+            className={
+              viewMode === "dashboard"
+                ? styles.primaryButton
+                : styles.secondaryButton
+            }
+            onClick={() => setViewMode("dashboard")}
+          >
+            Dashboard
+          </button>
+          {canWrite && projectStatus === "ACTIVE" && (
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => setShowCreate((prev) => !prev)}
+            >
+              {showCreate ? "Cancel" : "New Issue"}
+            </button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -508,7 +628,181 @@ export function IssuesPanel({
         </label>
       </div>
 
-      {loading ? (
+      {viewMode === "dashboard" && (
+        <div style={{ marginBottom: "1rem" }}>
+          {summaryLoading || !summary ? (
+            <p className={styles.muted}>Loading workspace summary...</p>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: "0.75rem",
+              }}
+            >
+              <div
+                style={{
+                  padding: "0.75rem",
+                  border: "1px solid var(--border, #2a2f3a)",
+                  borderRadius: "8px",
+                }}
+              >
+                <div className={styles.muted}>Active Issues</div>
+                <strong style={{ fontSize: "1.4rem" }}>
+                  {summary.activeIssueCount}
+                </strong>
+                <div className={styles.muted} style={{ fontSize: "0.85rem" }}>
+                  Archived: {summary.archivedIssueCount}
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: "0.75rem",
+                  border: "1px solid var(--border, #2a2f3a)",
+                  borderRadius: "8px",
+                }}
+              >
+                <div className={styles.muted}>Active Projects</div>
+                <strong style={{ fontSize: "1.4rem" }}>
+                  {summary.activeProjectCount}
+                </strong>
+                <div className={styles.muted} style={{ fontSize: "0.85rem" }}>
+                  Archived: {summary.archivedProjectCount}
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: "0.75rem",
+                  border: "1px solid var(--border, #2a2f3a)",
+                  borderRadius: "8px",
+                }}
+              >
+                <div className={styles.muted}>By Status (Active)</div>
+                {ISSUE_STATUSES.map((s) => (
+                  <div key={s} style={{ fontSize: "0.9rem" }}>
+                    {s}: {summary.byStatus[s] ?? 0}
+                  </div>
+                ))}
+              </div>
+              <div
+                style={{
+                  padding: "0.75rem",
+                  border: "1px solid var(--border, #2a2f3a)",
+                  borderRadius: "8px",
+                }}
+              >
+                <div className={styles.muted}>By Priority (Active)</div>
+                {ISSUE_PRIORITIES.map((p) => (
+                  <div key={p} style={{ fontSize: "0.9rem" }}>
+                    {p}: {summary.byPriority[p] ?? 0}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {viewMode === "kanban" && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+            gap: "0.75rem",
+            marginBottom: "1rem",
+          }}
+        >
+          {ISSUE_STATUSES.map((colStatus) => {
+            const colIssues = issues.filter(
+              (i) => !i.archivedAt && i.status === colStatus,
+            );
+            return (
+              <div
+                key={colStatus}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!canWrite) return;
+                  const droppedId = e.dataTransfer.getData("text/plain");
+                  const found = issues.find((i) => i.id === droppedId);
+                  if (found) void handleMoveIssue(found, colStatus);
+                }}
+                style={{
+                  padding: "0.75rem",
+                  border: "1px solid var(--border, #2a2f3a)",
+                  borderRadius: "8px",
+                  minHeight: "160px",
+                }}
+              >
+                <h4 style={{ margin: "0 0 0.5rem" }}>
+                  {colStatus} ({colIssues.length})
+                </h4>
+                <div style={{ display: "grid", gap: "0.5rem" }}>
+                  {colIssues.map((item) => (
+                    <div
+                      key={item.id}
+                      draggable={canWrite}
+                      onDragStart={(e) =>
+                        e.dataTransfer.setData("text/plain", item.id)
+                      }
+                      style={{
+                        padding: "0.6rem",
+                        border: "1px solid var(--border, #2a2f3a)",
+                        borderRadius: "6px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void openIssueDetail(item.id)}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "inherit",
+                          padding: 0,
+                          textAlign: "left",
+                          cursor: "pointer",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {item.issueKey}: {item.title}
+                      </button>
+                      <div
+                        className={styles.muted}
+                        style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
+                      >
+                        {item.priority} · {item.category}
+                      </div>
+                      {canWrite && (
+                        <select
+                          aria-label={`Move ${item.issueKey} to status`}
+                          className={styles.input}
+                          style={{ marginTop: "0.4rem", fontSize: "0.8rem" }}
+                          value={item.status}
+                          disabled={submitting}
+                          onChange={(e) =>
+                            void handleMoveIssue(
+                              item,
+                              e.target.value as IssueStatus,
+                            )
+                          }
+                        >
+                          {ISSUE_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              Move to {s}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {viewMode === "list" && (loading ? (
         <p className={styles.muted}>Loading issues...</p>
       ) : issues.length === 0 ? (
         <p className={styles.muted}>No issues found.</p>
@@ -549,7 +843,7 @@ export function IssuesPanel({
             </button>
           ))}
         </div>
-      )}
+      ))}
 
       {totalPages > 1 && (
         <div
