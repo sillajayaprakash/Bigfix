@@ -166,6 +166,36 @@ export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;
 export type IssueListQuery = z.infer<typeof issueListQuerySchema>;
 
+export const INVITABLE_ROLES = [
+  "PROJECT_MANAGER",
+  "DEVELOPER",
+  "VIEWER",
+] as const;
+export const ASSIGNABLE_ROLES = [
+  "ADMIN",
+  "PROJECT_MANAGER",
+  "DEVELOPER",
+  "VIEWER",
+] as const;
+
+export const createInvitationSchema = z
+  .object({
+    email: emailSchema,
+    role: z.enum(INVITABLE_ROLES),
+  })
+  .strict();
+
+export const updateMemberRoleSchema = z
+  .object({
+    role: z.enum(ASSIGNABLE_ROLES),
+  })
+  .strict();
+
+export type InvitableRole = (typeof INVITABLE_ROLES)[number];
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
+export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;

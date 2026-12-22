@@ -118,6 +118,20 @@ export interface IssueDocument {
   updatedAt: Date;
 }
 
+export interface InvitationDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  email: string;
+  normalizedEmail: string;
+  role: "PROJECT_MANAGER" | "DEVELOPER" | "VIEWER";
+  invitedBy: ObjectId;
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED";
+  expiresAt: Date;
+  acceptedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface IssueActivityDocument {
   _id: ObjectId;
   workspaceId: ObjectId;
@@ -229,6 +243,19 @@ export async function ensureIssueIndexes(db: Db): Promise<void> {
     db.collection<IssueActivityDocument>("issue_activities").createIndex(
       { issueId: 1, createdAt: -1 },
       { name: "issue_activities_issue_created" },
+    ),
+  ]);
+}
+
+export async function ensureInvitationIndexes(db: Db): Promise<void> {
+  await Promise.all([
+    db.collection<InvitationDocument>("invitations").createIndex(
+      { workspaceId: 1, normalizedEmail: 1, status: 1 },
+      { name: "invitations_workspace_email_status" },
+    ),
+    db.collection<InvitationDocument>("invitations").createIndex(
+      { normalizedEmail: 1, status: 1, expiresAt: 1 },
+      { name: "invitations_email_status_expires" },
     ),
   ]);
 }
