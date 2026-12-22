@@ -8,6 +8,7 @@ export function createApp(
   workspaceProjectRouter?: Router,
   issueRouter?: Router,
   invitationRouter?: Router,
+  collaborationRouter?: Router,
 ) {
   const app = express();
 
@@ -37,6 +38,9 @@ export function createApp(
   }
   if (invitationRouter) {
     app.use("/api/v1", invitationRouter);
+  }
+  if (collaborationRouter) {
+    app.use("/api/v1", collaborationRouter);
   }
 
   app.use((_request, response) => {

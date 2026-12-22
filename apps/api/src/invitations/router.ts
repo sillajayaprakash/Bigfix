@@ -20,6 +20,8 @@ import {
   requireCsrf,
 } from "../auth/middleware.js";
 
+import type { RealtimeHub } from "../realtime/socket.js";
+
 const MAX_PENDING_INVITES_PER_WORKSPACE = 50;
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -67,6 +69,7 @@ class HttpError extends Error {
 
 export interface InvitationRouterOptions {
   webOrigin: string;
+  realtime?: RealtimeHub;
   smtp?: {
     host: string;
     port: number;
@@ -856,6 +859,7 @@ export function createInvitationRouter(
         }
 
         const session = db.client.startSession();
+        let removedUserId: string | null = null;
         try {
           await session.withTransaction(async () => {
             const target = await memberships.findOne(
@@ -889,6 +893,7 @@ export function createInvitationRouter(
               { _id: target._id, workspaceId: ctx.workspace._id },
               { session },
             );
+            removedUserId = target.userId.toHexString();
 
             const assignedIssues = await issues
               .find(
@@ -944,6 +949,10 @@ export function createInvitationRouter(
           throw error;
         } finally {
           await session.endSession();
+        }
+
+        if (removedUserId && options.realtime) {
+          options.realtime.disconnectUserSockets(removedUserId);
         }
 
         response.status(200).json({ success: true });

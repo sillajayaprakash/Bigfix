@@ -1,7 +1,9 @@
 import "dotenv/config";
+import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import {
   ensureAuthIndexes,
+  ensureCollaborationIndexes,
   ensureInvitationIndexes,
   ensureIssueIndexes,
   ensureWorkspaceProjectIndexes,
@@ -10,6 +12,8 @@ import { createAuthRouter } from "./auth/router.js";
 import { createWorkspaceProjectRouter } from "./workspaces/router.js";
 import { createIssueRouter } from "./issues/router.js";
 import { createInvitationRouter } from "./invitations/router.js";
+import { createCollaborationRouter } from "./collaboration/router.js";
+import { createRealtimeHub } from "./realtime/socket.js";
 import {
   parseSmtpConfiguration,
   startVerificationEmailWorker,
@@ -45,6 +49,7 @@ async function startServer(): Promise<void> {
   await ensureWorkspaceProjectIndexes(db);
   await ensureIssueIndexes(db);
   await ensureInvitationIndexes(db);
+  await ensureCollaborationIndexes(db);
 
   const authRouter = createAuthRouter(db, {
     encryptionKey,
@@ -59,8 +64,12 @@ async function startServer(): Promise<void> {
   );
   const workspaceProjectRouter = createWorkspaceProjectRouter(db, webOrigin);
   const issueRouter = createIssueRouter(db, webOrigin);
+  const app = createApp(authRouter, webOrigin, workspaceProjectRouter, issueRouter);
+  const httpServer = createServer(app);
+  const realtime = createRealtimeHub(httpServer, db, webOrigin);
   const invitationRouter = createInvitationRouter(db, {
     webOrigin,
+    realtime,
     ...(process.env.SMTP_HOST
       ? {
           smtp: {
@@ -72,14 +81,10 @@ async function startServer(): Promise<void> {
         }
       : {}),
   });
-  const app = createApp(
-    authRouter,
-    webOrigin,
-    workspaceProjectRouter,
-    issueRouter,
-    invitationRouter,
-  );
-  const server = app.listen(port, "127.0.0.1", () => {
+  const collaborationRouter = createCollaborationRouter(db, realtime);
+  app.use("/api/v1", invitationRouter);
+  app.use("/api/v1", collaborationRouter);
+  const server = httpServer.listen(port, "127.0.0.1", () => {
     console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
   });
 

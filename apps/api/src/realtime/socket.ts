@@ -1,0 +1,205 @@
+import type { Server as HttpServer } from "node:http";
+import { ObjectId, type Db } from "mongodb";
+import { Server as SocketIOServer, type Socket } from "socket.io";
+import {
+  type IssueDocument,
+  type MembershipDocument,
+  type SessionDocument,
+  type UserDocument,
+} from "../auth/collections.js";
+import { hashToken } from "../auth/crypto.js";
+import { SESSION_COOKIE } from "../auth/middleware.js";
+
+function parseCookieValue(
+  cookieHeader: string | undefined,
+  name: string,
+): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(";")) {
+    const [rawKey, ...rest] = part.trim().split("=");
+    if (rawKey === name) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+  return null;
+}
+
+function isValidObjectId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
+}
+
+export interface RealtimeHub {
+  io: SocketIOServer;
+  emitToWorkspace: (workspaceId: string, event: string, payload: unknown) => void;
+  emitToIssue: (issueId: string, event: string, payload: unknown) => void;
+  emitToUser: (userId: string, event: string, payload: unknown) => void;
+  disconnectUserSockets: (userId: string) => void;
+  close: () => Promise<void>;
+}
+
+export function createRealtimeHub(
+  httpServer: HttpServer,
+  db: Db,
+  webOrigin: string,
+): RealtimeHub {
+  const io = new SocketIOServer(httpServer, {
+    cors: {
+      origin: webOrigin,
+      credentials: true,
+    },
+    maxHttpBufferSize: 16 * 1024,
+  });
+
+  const sessions = db.collection<SessionDocument>("sessions");
+  const users = db.collection<UserDocument>("users");
+  const memberships = db.collection<MembershipDocument>("memberships");
+  const issues = db.collection<IssueDocument>("issues");
+
+  const socketsByUser = new Map<string, Set<Socket>>();
+
+  io.use(async (socket, next) => {
+    try {
+      const origin = socket.handshake.headers.origin;
+      if (origin && origin !== webOrigin) {
+        next(new Error("FORBIDDEN_ORIGIN"));
+        return;
+      }
+
+      const rawToken = parseCookieValue(
+        socket.handshake.headers.cookie,
+        SESSION_COOKIE,
+      );
+      if (!rawToken) {
+        next(new Error("UNAUTHORIZED"));
+        return;
+      }
+
+      const now = new Date();
+      // Do NOT extend session idle timer on socket handshake
+      const session = await sessions.findOne({
+        tokenHash: hashToken(rawToken),
+        expiresAt: { $gt: now },
+        absoluteExpiresAt: { $gt: now },
+      });
+      if (!session) {
+        next(new Error("UNAUTHORIZED"));
+        return;
+      }
+
+      const user = await users.findOne({
+        _id: session.userId,
+        isActive: true,
+      });
+      if (!user) {
+        next(new Error("UNAUTHORIZED"));
+        return;
+      }
+
+      socket.data.userId = user._id.toHexString();
+      socket.data.sessionId = session._id.toHexString();
+      next();
+    } catch {
+      next(new Error("UNAUTHORIZED"));
+    }
+  });
+
+  io.on("connection", (socket) => {
+    const userId = socket.data.userId as string;
+    void socket.join(`user:${userId}`);
+
+    let userSockets = socketsByUser.get(userId);
+    if (!userSockets) {
+      userSockets = new Set();
+      socketsByUser.set(userId, userSockets);
+    }
+    userSockets.add(socket);
+
+    let eventCount = 0;
+    let windowStart = Date.now();
+
+    const checkRateLimit = () => {
+      const now = Date.now();
+      if (now - windowStart > 60_000) {
+        windowStart = now;
+        eventCount = 0;
+      }
+      eventCount += 1;
+      return eventCount <= 60;
+    };
+
+    socket.on("join", async (payload: unknown) => {
+      if (!checkRateLimit()) return;
+      if (!payload || typeof payload !== "object") return;
+      const { type, id } = payload as { type?: unknown; id?: unknown };
+      if (!isValidObjectId(id)) return;
+
+      const userObjectId = new ObjectId(userId);
+      if (type === "workspace") {
+        const membership = await memberships.findOne({
+          workspaceId: new ObjectId(id),
+          userId: userObjectId,
+        });
+        if (membership) {
+          void socket.join(`workspace:${id}`);
+        }
+      } else if (type === "issue") {
+        const issue = await issues.findOne({ _id: new ObjectId(id) });
+        if (!issue) return;
+        const membership = await memberships.findOne({
+          workspaceId: issue.workspaceId,
+          userId: userObjectId,
+        });
+        if (membership) {
+          void socket.join(`issue:${id}`);
+        }
+      }
+    });
+
+    socket.on("leave", (payload: unknown) => {
+      if (!checkRateLimit()) return;
+      if (!payload || typeof payload !== "object") return;
+      const { type, id } = payload as { type?: unknown; id?: unknown };
+      if (!isValidObjectId(id)) return;
+      if (type === "workspace") {
+        void socket.leave(`workspace:${id}`);
+      } else if (type === "issue") {
+        void socket.leave(`issue:${id}`);
+      }
+    });
+
+    socket.on("disconnect", () => {
+      const set = socketsByUser.get(userId);
+      if (set) {
+        set.delete(socket);
+        if (set.size === 0) {
+          socketsByUser.delete(userId);
+        }
+      }
+    });
+  });
+
+  return {
+    io,
+    emitToWorkspace(workspaceId, event, payload) {
+      io.to(`workspace:${workspaceId}`).emit(event, payload);
+    },
+    emitToIssue(issueId, event, payload) {
+      io.to(`issue:${issueId}`).emit(event, payload);
+    },
+    emitToUser(userId, event, payload) {
+      io.to(`user:${userId}`).emit(event, payload);
+    },
+    disconnectUserSockets(userId) {
+      const set = socketsByUser.get(userId);
+      if (set) {
+        for (const sock of set) {
+          sock.disconnect(true);
+        }
+        socketsByUser.delete(userId);
+      }
+    },
+    async close() {
+      await io.close();
+    },
+  };
+}
