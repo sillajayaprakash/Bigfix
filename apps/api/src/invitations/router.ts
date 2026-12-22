@@ -142,6 +142,41 @@ export function createInvitationRouter(
     return { user: auth.user, workspace, membership };
   }
 
+  async function sendInvitationEmail(
+    workspaceName: string,
+    toEmail: string,
+    role: string,
+    expiresAt: Date,
+  ): Promise<boolean> {
+    if (!options.smtp) {
+      return false;
+    }
+    try {
+      const transporter = nodemailer.createTransport({
+        host: options.smtp.host,
+        port: options.smtp.port,
+        secure: options.smtp.secure,
+      });
+      const safeWorkspaceName = sanitizeHeaderText(workspaceName);
+      await transporter.sendMail({
+        from: options.smtp.from,
+        to: toEmail,
+        subject: `BugTrack: You are invited to ${safeWorkspaceName}`,
+        text: [
+          `You have been invited to join the workspace "${safeWorkspaceName}" as ${role}.`,
+          `Sign in or register with this email at ${options.webOrigin} and open your Inbox to accept or decline.`,
+          `This invitation expires on ${expiresAt.toISOString()}.`,
+        ].join("\n\n"),
+      });
+      return true;
+    } catch (error) {
+      console.error("Invitation email send failed", {
+        errorType: error instanceof Error ? error.name : "UnknownMailError",
+      });
+      return false;
+    }
+  }
+
   // POST /workspaces/:workspaceId/invitations
   router.post(
     "/workspaces/:workspaceId/invitations",
@@ -232,30 +267,12 @@ export function createInvitationRouter(
         };
         await invitations.insertOne(inviteDoc);
 
-        let emailSent = false;
-        if (options.smtp) {
-          try {
-            const transporter = nodemailer.createTransport({
-              host: options.smtp.host,
-              port: options.smtp.port,
-              secure: options.smtp.secure,
-            });
-            const safeWorkspaceName = sanitizeHeaderText(ctx.workspace.name);
-            await transporter.sendMail({
-              from: options.smtp.from,
-              to: normalizedEmail,
-              subject: `BugTrack: You are invited to ${safeWorkspaceName}`,
-              text: [
-                `You have been invited to join the workspace "${safeWorkspaceName}" as ${parsed.data.role}.`,
-                `Sign in or register with this email at ${options.webOrigin} and open your Inbox to accept or decline.`,
-                `This invitation expires on ${inviteDoc.expiresAt.toISOString()}.`,
-              ].join("\n\n"),
-            });
-            emailSent = true;
-          } catch {
-            emailSent = false;
-          }
-        }
+        const emailSent = await sendInvitationEmail(
+          ctx.workspace.name,
+          normalizedEmail,
+          parsed.data.role,
+          inviteDoc.expiresAt,
+        );
 
         response.status(201).json({
           success: true,
@@ -376,6 +393,61 @@ export function createInvitationRouter(
               status: updated.status,
             },
           },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  // POST /workspaces/:workspaceId/invitations/:invitationId/resend
+  router.post(
+    "/workspaces/:workspaceId/invitations/:invitationId/resend",
+    authenticate,
+    csrf,
+    inviteRateLimiter,
+    async (request, response, next) => {
+      try {
+        const ctx = await requireWorkspaceMember(request, response);
+        if (!ctx) return;
+
+        if (ctx.membership.role !== "ADMIN") {
+          sendError(
+            response,
+            403,
+            "FORBIDDEN",
+            "Only workspace admins can resend invitations.",
+          );
+          return;
+        }
+
+        const invitationId = parseObjectId(request.params.invitationId);
+        if (!invitationId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const invite = await invitations.findOne({
+          _id: invitationId,
+          workspaceId: ctx.workspace._id,
+          status: "PENDING",
+          expiresAt: { $gt: new Date() },
+        });
+        if (!invite) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const emailSent = await sendInvitationEmail(
+          ctx.workspace.name,
+          invite.email,
+          invite.role,
+          invite.expiresAt,
+        );
+
+        response.status(200).json({
+          success: true,
+          data: { emailSent },
         });
       } catch (error) {
         next(error);
