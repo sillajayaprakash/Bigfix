@@ -1,7 +1,13 @@
 # Next Steps — Handoff Note
 
 ## Current state
-The earlier Phase 1 local setup/authentication work remains documented under DSD-021. The owner separately authorized only Phase 3 — workspaces and projects — for this implementation step. Its API, role/isolation tests, responsive UI, and browser flows are complete. No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+Phases 1, 3, and 4 (issues) are implemented locally ($0, AI deferred, manual category required). No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+
+## Latest implementation update — Phase 4 issues
+- Added `issues` and `issue_activities` collections/indexes, atomic `nextIssueNumber` key allocation (`PROJECT_KEY-N`) in a MongoDB transaction, and `DSD-022` workflow statuses (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`).
+- Added issue CRUD/archive, optimistic concurrency (`expectedUpdatedAt`), escaped search, and role/cross-workspace 404 isolation tests (`apps/api/test/issues.integration.test.ts`).
+- Added responsive Issue List, Create Issue (manual category required), and Issue Detail (activity history + DSD-018 AI-unavailable notice) in `apps/web/src/app/issues-panel.tsx`.
+- Commits: `2842095` DSD-022, `f1b700c` contracts/models, `91e9cc5` issue API, `0af9df3` issue tests, `cf77223` issue UI.
 
 ## Latest implementation update — Phase 3 workspaces and projects
 - Added workspace, membership, and project collections/indexes and authenticated routes. Membership alone authorizes workspace/project access; non-members receive the same 404 behavior as missing IDs. Creator membership is transactional; slug and project-key constraints are enforced.
