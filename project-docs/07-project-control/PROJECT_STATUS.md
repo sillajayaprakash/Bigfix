@@ -37,6 +37,7 @@ The authorized implementation slice is Phase 3 — workspaces and projects: work
 - Phase 5 (Core UI: Dashboard summary + Kanban) is implemented locally ($0, no Stitch closure) and owner-verified (`15d6fe9`, `5e39421`, `ec66958`, `ba6a612`, `66a22b5`). Repository backed up to private GitHub remote.
 - Phase 3b (invitations & member management) is implemented locally ($0, Mailpit, no Stitch closure) and owner-verified with a two-account manual test.
 - Phase 6 (Collaboration: comments, notifications, single-process Socket.IO, notification bell) is implemented locally ($0, no Stitch closure) and owner-verified live with two accounts.
+- Phase 7 (Attachments: local disk, $0, malware scan deferred) is implemented locally, owner-verified in the browser, and pushed to private GitHub remote.
 
 ## Open blockers and deferred scope
 - Owner review of this blueprint.

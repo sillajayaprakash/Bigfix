@@ -7,7 +7,8 @@ Phases 1, 3 (including 3b), 4, 5, 6, and 7 (Attachments: local disk, $0, malware
 - Installed exact `multer@2.5.0` and `@types/multer@2.3.0` (`cdc2b79`, `pnpm audit` clean).
 - Added `attachments` collection/indexes and atomic quota counters (`2208a11`).
 - Implemented local-disk upload/download/delete API (`09315d6`) with magic-byte + UTF-8 validation, atomic quota reservation, hardened download headers, and 24h stale temp-file cleanup.
-- Added isolation/quota-race tests (`a723b6b`) and Attachments UI with `fetch`-and-Blob download (`7ea978f`).
+- Added isolation/quota-race tests (`a723b6b`, `a4b7ea7`, `65332ce`, `e10acc1`, `8e40fc3`) and Attachments UI with `fetch`-and-Blob download (`7ea978f`).
+- Owner tested Phase 7 uploads and downloads in the browser and pushed to private GitHub remote.
 
 ## Latest implementation update — Phase 6 Collaboration
 - Installed exact `socket.io@4.8.4` and `socket.io-client@4.8.4` (`d92f0ef`, `pnpm audit` clean).
