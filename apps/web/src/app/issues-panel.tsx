@@ -13,6 +13,7 @@ import {
   type IssueStatus,
   type IssueType,
 } from "@bugtrack/contracts";
+import { AttachmentsPanel } from "./attachments-panel";
 import { CommentsPanel } from "./comments-panel";
 import styles from "./workspace-dashboard.module.css";
 
@@ -1044,6 +1045,18 @@ export function IssuesPanel({
               </ul>
             )}
           </div>
+
+          <AttachmentsPanel
+            apiBaseUrl={apiBaseUrl}
+            csrfToken={csrfToken}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            issueId={selectedIssue.id}
+            canWrite={canWrite}
+            isReadOnly={
+              projectStatus === "ARCHIVED" || selectedIssue.archivedAt !== null
+            }
+          />
 
           <CommentsPanel
             apiBaseUrl={apiBaseUrl}
