@@ -255,6 +255,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     // Outsider gets 404 on EVERY comment and notification route
     const outsiderGet = await request(baseUrl)
       .get(commentsUrl)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", outsider.cookie);
     expect(outsiderGet.status).toBe(404);
 
@@ -284,6 +285,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
 
     const outsiderNotifs = await request(baseUrl)
       .get(`/api/v1/workspaces/${workspaceId}/notifications`)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", outsider.cookie);
     expect(outsiderNotifs.status).toBe(404);
 
@@ -331,6 +333,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     // Admin has 1 MENTION notification without comment body
     const adminNotifs = await request(baseUrl)
       .get(`/api/v1/workspaces/${workspaceId}/notifications`)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", admin.cookie);
     expect(adminNotifs.status).toBe(200);
     expect(adminNotifs.body.data.items).toHaveLength(1);
@@ -340,6 +343,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     // Dev (commenter) has 0 notifications
     const devNotifs = await request(baseUrl)
       .get(`/api/v1/workspaces/${workspaceId}/notifications`)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie);
     expect(devNotifs.status).toBe(200);
     expect(devNotifs.body.data.items).toHaveLength(0);
@@ -354,6 +358,7 @@ describe("Phase 6 collaboration and Socket.IO", () => {
 
     const listAfterDel = await request(baseUrl)
       .get(commentsUrl)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", viewer.cookie);
     expect(listAfterDel.status).toBe(200);
     expect(listAfterDel.body.data.items[0].deleted).toBe(true);
