@@ -8,6 +8,7 @@ import {
 } from "@bugtrack/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
+import { AccountSettingsPanel } from "./account-settings-panel";
 import { MembersPanel } from "./members-panel";
 import { NotificationsBell } from "./notifications-bell";
 import styles from "./workspace-dashboard.module.css";
@@ -862,6 +863,14 @@ export default function WorkspaceDashboard({
                       currentUserId={user.id}
                       isAdmin={workspace ? workspace.role === "ADMIN" : false}
                       onMembershipChanged={() => window.location.reload()}
+                    />
+                    <AccountSettingsPanel
+                      apiBaseUrl={API_ORIGIN}
+                      csrfToken={csrfToken}
+                      currentName={user.name}
+                      currentEmail={user.email}
+                      onUpdated={() => window.location.reload()}
+                      onDeleted={onLogout}
                     />
                     {canManage && selectedProject.status === "ACTIVE" && (
                       <div className={styles.detailActions}>
