@@ -323,6 +323,7 @@ describe("Forgot and reset password", () => {
   });
 
   it("retries outbox delivery when mail transport fails, then sends #reset= link", async () => {
+    await db!.collection("outbox_events").deleteMany({});
     const testApp = buildTestApp();
     const retryUser = await seedUser("RetryUser");
     await request(testApp)
