@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import argon2 from "argon2";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { buildApp } from "../src/build-app.js";
 import {
   ensureAuthIndexes,
   ensureInvitationIndexes,
@@ -18,9 +18,6 @@ import {
 } from "../src/auth/collections.js";
 import { createOpaqueToken, hashToken } from "../src/auth/crypto.js";
 import { SESSION_COOKIE } from "../src/auth/middleware.js";
-import { createAuthRouter } from "../src/auth/router.js";
-import { createSettingsRouter } from "../src/auth/settings-router.js";
-import { createInvitationRouter } from "../src/invitations/router.js";
 
 const WEB_ORIGIN = "http://127.0.0.1:3000";
 const TEST_URI =
@@ -39,7 +36,6 @@ interface Actor {
 describe("User Settings", () => {
   let client: MongoClient | undefined;
   let db: Db | undefined;
-  let app: ReturnType<typeof createApp>;
 
   beforeAll(async () => {
     client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
@@ -49,25 +45,6 @@ describe("User Settings", () => {
     await ensureWorkspaceProjectIndexes(db);
     await ensureIssueIndexes(db);
     await ensureInvitationIndexes(db);
-
-    const authRouter = createAuthRouter(db, {
-      encryptionKey: Buffer.alloc(32, 7),
-      webOrigin: WEB_ORIGIN,
-      emailDeliveryConfigured: false,
-    });
-    const settingsRouter = createSettingsRouter(db, { webOrigin: WEB_ORIGIN });
-    const invitationRouter = createInvitationRouter(db, {
-      webOrigin: WEB_ORIGIN,
-    });
-
-    app = createApp(authRouter, WEB_ORIGIN);
-    // Mount settings on /api/v1/auth and invitations on /api/v1
-    const expressApp = app;
-    // Note: createApp already registered 404, so we mount settingsRouter via a wrapper or authRouter
-    // In this test, we test settingsRouter directly by mounting it on a fresh express app or passing it:
-    void expressApp;
-    void settingsRouter;
-    void invitationRouter;
   });
 
   afterAll(async () => {
@@ -78,20 +55,12 @@ describe("User Settings", () => {
   });
 
   function buildTestApp() {
-    const authRouter = createAuthRouter(db!, {
+    return buildApp(db!, {
       encryptionKey: Buffer.alloc(32, 7),
       webOrigin: WEB_ORIGIN,
       emailDeliveryConfigured: false,
+      rateLimitMax: 100,
     });
-    const settingsRouter = createSettingsRouter(db!, { webOrigin: WEB_ORIGIN });
-    authRouter.use(settingsRouter);
-    return createApp(
-      authRouter,
-      WEB_ORIGIN,
-      undefined,
-      undefined,
-      createInvitationRouter(db!, { webOrigin: WEB_ORIGIN }),
-    );
   }
 
   async function createActor(label: string, password = "CorrectPassword123!"): Promise<Actor> {
