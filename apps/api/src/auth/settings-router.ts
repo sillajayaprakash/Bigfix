@@ -260,12 +260,13 @@ export function createSettingsRouter(
           options.realtime?.disconnectSessionSockets(s._id.toHexString());
         }
 
-        // Rotate current session token
+        // Rotate current session token (ensure only one Set-Cookie header)
         const newRawToken = createOpaqueToken();
         await sessions.updateOne(
           { _id: auth.session._id },
           { $set: { tokenHash: hashToken(newRawToken), lastUsedAt: now } },
         );
+        response.removeHeader("Set-Cookie");
         response.cookie(SESSION_COOKIE, newRawToken, {
           httpOnly: true,
           secure: true,

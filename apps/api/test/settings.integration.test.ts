@@ -230,10 +230,11 @@ describe("User Settings", () => {
       : rawSetCookie
         ? [rawSetCookie]
         : [];
-    const rotatedCookieHeader = [...cookieList]
-      .reverse()
-      .find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-    const newCookie = (rotatedCookieHeader ?? "").split(";")[0] ?? "";
+    const sessionCookies = cookieList.filter((c) =>
+      c.startsWith(`${SESSION_COOKIE}=`),
+    );
+    expect(sessionCookies).toHaveLength(1);
+    const newCookie = (sessionCookies[0] ?? "").split(";")[0] ?? "";
     expect(newCookie).toContain(SESSION_COOKIE);
     const meRes = await request(testApp)
       .get("/api/v1/auth/me")
