@@ -376,4 +376,61 @@ describe("Forgot and reset password", () => {
     }
     expect(lastStatus).toBe(429);
   });
+
+  it("keeps public auth routes accessible without a cookie and protects settings routes", async () => {
+    const testApp = buildTestApp();
+
+    const publicCalls = [
+      request(testApp)
+        .post("/api/v1/auth/register")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+      request(testApp)
+        .post("/api/v1/auth/login")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+      request(testApp)
+        .post("/api/v1/auth/verify-email")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+      request(testApp)
+        .post("/api/v1/auth/forgot-password")
+        .set("Origin", WEB_ORIGIN)
+        .send({ email: `pub.${randomUUID()}@example.test` }),
+      request(testApp)
+        .post("/api/v1/auth/reset-password")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+    ];
+
+    for (const call of publicCalls) {
+      const res = await call;
+      expect(res.status).not.toBe(401);
+    }
+
+    const protectedCalls = [
+      request(testApp).get("/api/v1/auth/me").set("Origin", WEB_ORIGIN),
+      request(testApp)
+        .patch("/api/v1/auth/me")
+        .set("Origin", WEB_ORIGIN)
+        .send({ name: "NoCookie" }),
+      request(testApp)
+        .post("/api/v1/auth/change-password")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+      request(testApp)
+        .post("/api/v1/auth/change-email")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+      request(testApp)
+        .post("/api/v1/auth/delete-account")
+        .set("Origin", WEB_ORIGIN)
+        .send({}),
+    ];
+
+    for (const call of protectedCalls) {
+      const res = await call;
+      expect(res.status).toBe(401);
+    }
+  });
 });
