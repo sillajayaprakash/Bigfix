@@ -307,7 +307,7 @@ export default function HomePage() {
         <div className="brand-mark" aria-hidden="true">
           B
         </div>
-        <p className="eyebrow">BUGTRACK · LOCAL PHASE 1</p>
+        <p className="eyebrow">BugTrack</p>
         <h1 id="page-title">
           {user
             ? "You’re signed in"

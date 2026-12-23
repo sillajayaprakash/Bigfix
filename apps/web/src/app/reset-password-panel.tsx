@@ -86,7 +86,20 @@ export function ResetPasswordPanel({ apiBaseUrl }: ResetPasswordPanelProps) {
           {error}
         </div>
       )}
-      {message && <p className={styles.muted}>{message}</p>}
+      {message && (
+        <p
+          role="status"
+          style={{
+            margin: "0.5rem 0",
+            padding: "0.5rem 0.75rem",
+            borderRadius: "6px",
+            border: "1px solid #22c55e",
+            color: "#86efac",
+          }}
+        >
+          {message}
+        </p>
+      )}
 
       {resetToken ? (
         <form onSubmit={handleReset} style={{ display: "grid", gap: "0.5rem" }}>
@@ -109,7 +122,11 @@ export function ResetPasswordPanel({ apiBaseUrl }: ResetPasswordPanelProps) {
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => setShowForgot((prev) => !prev)}
+            onClick={() => {
+              setError(null);
+              setMessage(null);
+              setShowForgot((prev) => !prev);
+            }}
           >
             {showForgot ? "Hide Forgot Password" : "Forgot password?"}
           </button>
