@@ -3,6 +3,8 @@ import {
   changePasswordSchema,
   confirmEmailChangeSchema,
   deleteAccountSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   updateProfileSchema,
 } from "@bugtrack/contracts";
 import argon2 from "argon2";
@@ -18,9 +20,10 @@ import {
   type NotificationDocument,
   type SessionDocument,
   type UserDocument,
+  type VerificationEmailOutboxDocument,
   type WorkspaceDocument,
 } from "./collections.js";
-import { createOpaqueToken, hashToken } from "./crypto.js";
+import { createOpaqueToken, encryptSecret, hashToken } from "./crypto.js";
 import {
   clearSessionCookie,
   createAuthenticate,
@@ -65,6 +68,7 @@ class HttpError extends Error {
 
 export interface SettingsRouterOptions {
   webOrigin: string;
+  encryptionKey?: Buffer;
   realtime?: RealtimeHub;
   smtp?: {
     host: string;
@@ -90,6 +94,9 @@ export function createSettingsRouter(
   const activities = db.collection<IssueActivityDocument>("issue_activities");
   const invitations = db.collection<InvitationDocument>("invitations");
   const notifications = db.collection<NotificationDocument>("notifications");
+  const outbox = db.collection<VerificationEmailOutboxDocument>(
+    "verification_email_outbox",
+  );
 
   const settingsRateLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -242,7 +249,13 @@ export function createSettingsRouter(
         const now = new Date();
         await users.updateOne(
           { _id: auth.user._id },
-          { $set: { passwordHash: newHash, updatedAt: now } },
+          {
+            $set: { passwordHash: newHash, updatedAt: now },
+            $unset: {
+              passwordResetTokenHash: "",
+              passwordResetExpiresAt: "",
+            },
+          },
         );
 
         // Revoke all OTHER sessions and disconnect their sockets
@@ -445,6 +458,8 @@ export function createSettingsRouter(
                 pendingEmail: "",
                 pendingEmailTokenHash: "",
                 pendingEmailExpiresAt: "",
+                passwordResetTokenHash: "",
+                passwordResetExpiresAt: "",
               },
             },
             { returnDocument: "after" },
@@ -625,6 +640,8 @@ export function createSettingsRouter(
                   pendingEmail: "",
                   pendingEmailTokenHash: "",
                   pendingEmailExpiresAt: "",
+                  passwordResetTokenHash: "",
+                  passwordResetExpiresAt: "",
                 },
               },
               { session },
@@ -642,6 +659,185 @@ export function createSettingsRouter(
 
         options.realtime?.disconnectUserSockets(userId.toHexString());
         clearSessionCookie(response);
+        response.status(200).json({ success: true });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  // POST /api/v1/auth/forgot-password
+  router.post(
+    "/forgot-password",
+    settingsRateLimiter,
+    async (request, response, next) => {
+      try {
+        const parsed = forgotPasswordSchema.safeParse(request.body);
+        if (!parsed.success) {
+          sendError(
+            response,
+            400,
+            "VALIDATION_ERROR",
+            "Invalid email payload.",
+            validationDetails(parsed.error.issues),
+          );
+          return;
+        }
+
+        const email = parsed.data.email;
+        const now = new Date();
+        const today = now.toISOString().slice(0, 10);
+        const user = await users.findOne({ email, isActive: true });
+
+        const cooldownMs = 2 * 60 * 1000;
+        const inCooldown =
+          user?.passwordResetLastSentAt &&
+          now.getTime() - user.passwordResetLastSentAt.getTime() < cooldownMs;
+        const dailyCount =
+          user?.passwordResetDailyDate === today
+            ? (user.passwordResetDailyCount ?? 0)
+            : 0;
+        const overCap = dailyCount >= 5;
+
+        if (!user || inCooldown || overCap) {
+          // Equivalent DB operation to minimize timing difference
+          await outbox.findOne({ _id: new ObjectId() });
+        } else {
+          const rawToken = createOpaqueToken();
+          const tokenHash = hashToken(rawToken);
+          await users.updateOne(
+            { _id: user._id },
+            {
+              $set: {
+                passwordResetTokenHash: tokenHash,
+                passwordResetExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+                passwordResetLastSentAt: now,
+                passwordResetDailyDate: today,
+                passwordResetDailyCount: dailyCount + 1,
+                updatedAt: now,
+              },
+            },
+          );
+
+          const resetUrl = `${options.webOrigin}/#reset=${rawToken}`;
+          if (options.encryptionKey) {
+            await outbox.insertOne({
+              _id: new ObjectId(),
+              type: "verification_email",
+              recipient: email,
+              payload: {
+                token: encryptSecret(resetUrl, options.encryptionKey),
+              },
+              status: "pending",
+              attempts: 0,
+              availableAt: now,
+              createdAt: now,
+            });
+          }
+        }
+
+        response.status(200).json({
+          success: true,
+          message: "If an account exists, a reset link was sent.",
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  // POST /api/v1/auth/reset-password
+  router.post(
+    "/reset-password",
+    settingsRateLimiter,
+    async (request, response, next) => {
+      try {
+        const parsed = resetPasswordSchema.safeParse(request.body);
+        if (!parsed.success) {
+          sendError(
+            response,
+            400,
+            "VALIDATION_ERROR",
+            "Invalid reset password payload.",
+            validationDetails(parsed.error.issues),
+          );
+          return;
+        }
+
+        const now = new Date();
+        const tokenHash = hashToken(parsed.data.token);
+        const user = await users.findOne({
+          passwordResetTokenHash: tokenHash,
+          isActive: true,
+          passwordResetExpiresAt: { $gt: now },
+        });
+        if (!user) {
+          sendError(
+            response,
+            400,
+            "INVALID_OR_EXPIRED_TOKEN",
+            "Reset token is invalid or expired.",
+          );
+          return;
+        }
+
+        const sameAsOld = await argon2.verify(
+          user.passwordHash,
+          parsed.data.newPassword,
+        );
+        if (sameAsOld) {
+          sendError(
+            response,
+            400,
+            "SAME_PASSWORD",
+            "New password must be different from your current password.",
+          );
+          return;
+        }
+
+        const newHash = await argon2.hash(parsed.data.newPassword, {
+          type: argon2.argon2id,
+        });
+        const updated = await users.findOneAndUpdate(
+          {
+            _id: user._id,
+            isActive: true,
+            passwordResetTokenHash: tokenHash,
+            passwordResetExpiresAt: { $gt: now },
+          },
+          {
+            $set: {
+              passwordHash: newHash,
+              isEmailVerified: true,
+              updatedAt: now,
+            },
+            $unset: {
+              passwordResetTokenHash: "",
+              passwordResetExpiresAt: "",
+            },
+          },
+          { returnDocument: "after" },
+        );
+
+        if (!updated) {
+          sendError(
+            response,
+            400,
+            "INVALID_OR_EXPIRED_TOKEN",
+            "Reset token is invalid or expired.",
+          );
+          return;
+        }
+
+        await sessions.deleteMany({ userId: user._id });
+        options.realtime?.disconnectUserSockets(user._id.toHexString());
+
+        await sendNoticeEmail(
+          user.email,
+          "BugTrack: Your password was reset",
+          "Your BugTrack password was just reset. If this was not you, please contact support immediately.",
+        );
+
         response.status(200).json({ success: true });
       } catch (error) {
         next(error);

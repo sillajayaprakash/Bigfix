@@ -95,6 +95,7 @@ async function startServer(): Promise<void> {
   const attachmentRouter = createAttachmentRouter(db, uploadDir);
   const settingsRouter = createSettingsRouter(db, {
     webOrigin,
+    encryptionKey,
     realtime,
     ...(process.env.SMTP_HOST
       ? {
