@@ -1,7 +1,7 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Phases 1, 3 (including 3b), 4, 5, 6, 7, and User Settings (profile, password change, email change, account deletion/anonymization) are implemented locally. No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+All local $0 MVP phases (1, 3, 3b, 4, 5, 6, 7, User Settings, Forgot Password, and `buildApp`) are implemented, owner-verified in the browser, and pushed to the private GitHub remote. `DPLAN-021` (cloud/Atlas/AI/Stitch handoff) remains `IN_PROGRESS` per `DSD-026` (local $0 demo only).
 
 ## Latest implementation update — User Settings
 - Recorded `DSD-024` (account deletion = deactivate and anonymize, not hard deletion) and added strict Zod schemas (`9f74812`).
