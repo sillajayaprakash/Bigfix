@@ -158,5 +158,68 @@ describe("Forgot and reset password", () => {
         password: "BrandNewPassword123!",
       });
     expect(loginRes.status).toBe(200);
+
+    // Reused token fails (400)
+    const reuseRes = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: rawToken, newPassword: "AnotherPassword123!" });
+    expect(reuseRes.status).toBe(400);
+
+    // Expired token fails (400)
+    const expUser = await seedUser("ExpReset");
+    const expTok = createOpaqueToken();
+    await db!.collection<UserDocument>("users").updateOne(
+      { _id: expUser.user._id },
+      {
+        $set: {
+          passwordResetTokenHash: hashToken(expTok),
+          passwordResetExpiresAt: new Date(Date.now() - 1000),
+        },
+      },
+    );
+    const expRes = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: expTok, newPassword: "AnotherPassword123!" });
+    expect(expRes.status).toBe(400);
+
+    // Mixed-up token fails (400)
+    const mixRes = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: createOpaqueToken(), newPassword: "AnotherPassword123!" });
+    expect(mixRes.status).toBe(400);
+
+    // Per-email cooldown: second immediate request does not create a second outbox item
+    const coolUser = await seedUser("CooldownReset");
+    await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ email: coolUser.user.email });
+    await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ email: coolUser.user.email });
+    const coolOutboxCount = await db!
+      .collection<VerificationEmailOutboxDocument>("verification_email_outbox")
+      .countDocuments({ recipient: coolUser.user.email });
+    expect(coolOutboxCount).toBe(1);
+
+    // Daily cap of 5: user at count 5 gets no new outbox item
+    const capUser = await seedUser("CapReset");
+    const today = new Date().toISOString().slice(0, 10);
+    await db!.collection<UserDocument>("users").updateOne(
+      { _id: capUser.user._id },
+      { $set: { passwordResetDailyDate: today, passwordResetDailyCount: 5 } },
+    );
+    await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ email: capUser.user.email });
+    const capOutboxCount = await db!
+      .collection<VerificationEmailOutboxDocument>("verification_email_outbox")
+      .countDocuments({ recipient: capUser.user.email });
+    expect(capOutboxCount).toBe(0);
   });
 });
