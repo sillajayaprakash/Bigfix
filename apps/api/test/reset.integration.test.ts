@@ -426,5 +426,64 @@ describe("Forgot and reset password", () => {
       const res = await call;
       expect(res.status).toBe(401);
     }
+
+    // Walk router stack to ensure no unclassified /api/v1/auth route exists
+    const knownAuthRoutes = new Set([
+      "POST /register",
+      "POST /login",
+      "POST /verify-email",
+      "POST /forgot-password",
+      "POST /reset-password",
+      "POST /confirm-email-change",
+      "GET /me",
+      "PATCH /me",
+      "POST /logout",
+      "POST /change-password",
+      "POST /change-email",
+      "POST /delete-account",
+    ]);
+
+    const discovered: string[] = [];
+    const collect = (stack: unknown[], prefix = "") => {
+      for (const layer of stack as Array<{
+        route?: { path: string; methods: Record<string, boolean> };
+        name?: string;
+        handle?: { stack?: unknown[] };
+      }>) {
+        if (layer.route) {
+          for (const [method, enabled] of Object.entries(layer.route.methods)) {
+            if (enabled) {
+              discovered.push(`${method.toUpperCase()} ${prefix}${layer.route.path}`);
+            }
+          }
+        } else if (layer.name === "router" && layer.handle?.stack) {
+          collect(layer.handle.stack, prefix);
+        }
+      }
+    };
+    const rootStack = (testApp as unknown as { router?: { stack?: unknown[] } })
+      .router?.stack;
+    if (rootStack) {
+      collect(rootStack);
+    }
+    for (const route of discovered) {
+      if (
+        route.includes("/register") ||
+        route.includes("/login") ||
+        route.includes("/verify-email") ||
+        route.includes("/forgot-password") ||
+        route.includes("/reset-password") ||
+        route.includes("/confirm-email-change") ||
+        route.endsWith(" /me") ||
+        route.includes("/logout") ||
+        route.includes("/change-password") ||
+        route.includes("/change-email") ||
+        route.includes("/delete-account")
+      ) {
+        expect(knownAuthRoutes.has(route), `Unclassified route: ${route}`).toBe(
+          true,
+        );
+      }
+    }
   });
 });
