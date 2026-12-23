@@ -95,7 +95,7 @@ export function createSettingsRouter(
   const invitations = db.collection<InvitationDocument>("invitations");
   const notifications = db.collection<NotificationDocument>("notifications");
   const outbox = db.collection<VerificationEmailOutboxDocument>(
-    "verification_email_outbox",
+    "outbox_events",
   );
 
   const settingsRateLimiter = rateLimit({
