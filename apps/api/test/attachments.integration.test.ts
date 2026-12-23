@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -346,5 +346,42 @@ describe("Phase 7 attachments", () => {
 
     const statuses = [r1.status, r2.status].sort();
     expect(statuses).toEqual([201, 409]);
+  });
+
+  it("cleans up DB record, quota, and temp file if move fails after commit", async () => {
+    const admin = await createActor("MoveFailAdmin");
+    const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(
+      admin,
+      [],
+    );
+    const base = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/attachments`;
+
+    const renameSpy = vi
+      .spyOn(fsp, "rename")
+      .mockRejectedValueOnce(new Error("Simulated disk move failure"));
+
+    const res = await request(app)
+      .post(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .attach("file", PNG_BYTES, "failmove.png");
+    renameSpy.mockRestore();
+
+    expect(res.status).toBe(500);
+
+    const issueDoc = await db!
+      .collection<IssueDocument>("issues")
+      .findOne({ _id: new ObjectId(issueId) });
+    expect(issueDoc?.attachmentBytesUsed ?? 0).toBe(0);
+    expect(issueDoc?.attachmentCount ?? 0).toBe(0);
+
+    const attCount = await db!
+      .collection("attachments")
+      .countDocuments({ issueId: new ObjectId(issueId) });
+    expect(attCount).toBe(0);
+
+    const tmpFiles = await fsp.readdir(path.join(TEST_UPLOAD_DIR, "tmp"));
+    expect(tmpFiles).toHaveLength(0);
   });
 });

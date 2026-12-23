@@ -485,9 +485,6 @@ export function createAttachmentRouter(
               },
               { session },
             );
-
-            await fsp.rename(tempPath!, finalPath);
-            tempPath = undefined;
           });
         } catch (error) {
           if (tempPath) await fsp.unlink(tempPath).catch(() => {});
@@ -498,6 +495,30 @@ export function createAttachmentRouter(
           throw error;
         } finally {
           await session.endSession();
+        }
+
+        try {
+          await fsp.rename(tempPath!, finalPath);
+          tempPath = undefined;
+        } catch (moveError) {
+          if (tempPath) await fsp.unlink(tempPath).catch(() => {});
+          await Promise.all([
+            attachments.deleteOne({ _id: attachmentId }),
+            workspaces.updateOne(
+              { _id: ctx.issue.workspaceId },
+              { $inc: { attachmentBytesUsed: -fileSize } },
+            ),
+            issues.updateOne(
+              { _id: ctx.issue._id },
+              {
+                $inc: {
+                  attachmentCount: -1,
+                  attachmentBytesUsed: -fileSize,
+                },
+              },
+            ),
+          ]);
+          throw moveError;
         }
 
         response.status(201).json({
