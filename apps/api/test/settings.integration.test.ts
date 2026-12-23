@@ -312,6 +312,35 @@ describe("User Settings", () => {
       .set("Origin", WEB_ORIGIN)
       .send({ token: expiredTok });
     expect(expiredRes.status).toBe(400);
+
+    // Token whose pendingEmail no longer matches (or belongs to another user) is rejected (400)
+    const mismatchActor = await createActor("MismatchUser");
+    const mismatchTok = createOpaqueToken();
+    await db!.collection<UserDocument>("users").updateOne(
+      { _id: mismatchActor.user._id },
+      {
+        $set: {
+          pendingEmail: `new1.${randomUUID()}@example.test`,
+          pendingEmailTokenHash: hashToken(mismatchTok),
+          pendingEmailExpiresAt: future,
+        },
+      },
+    );
+    // Overwrite pendingEmailTokenHash with another token so mismatchTok no longer matches
+    await db!.collection<UserDocument>("users").updateOne(
+      { _id: mismatchActor.user._id },
+      {
+        $set: {
+          pendingEmail: `new2.${randomUUID()}@example.test`,
+          pendingEmailTokenHash: hashToken(createOpaqueToken()),
+        },
+      },
+    );
+    const mismatchRes = await request(testApp)
+      .post("/api/v1/auth/confirm-email-change")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: mismatchTok });
+    expect(mismatchRes.status).toBe(400);
   });
 
   it("blocks sole-ADMIN deletion, prevents concurrent race, and anonymizes on delete", async () => {
@@ -421,6 +450,24 @@ describe("User Settings", () => {
         .collection<IssueDocument>("issues")
         .findOne({ _id: issueId });
       expect(unassignedIssue?.assigneeId).toBeNull();
+
+      // Anonymized user cannot log in
+      const loginRes = await request(testApp)
+        .post("/api/v1/auth/login")
+        .set("Origin", WEB_ORIGIN)
+        .send({
+          email: admin2.user.email,
+          password: admin2.password,
+        });
+      expect(loginRes.status).toBe(401);
+
+      // Anonymized user does not appear in member list
+      const membersRes = await request(testApp)
+        .get(`/api/v1/workspaces/${workspaceId.toHexString()}/members`)
+        .set("Origin", WEB_ORIGIN)
+        .set("Cookie", admin1.cookie);
+      expect(membersRes.status).toBe(200);
+      expect(membersRes.body.data.items).toHaveLength(1);
     }
   });
 });
