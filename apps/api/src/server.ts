@@ -108,7 +108,7 @@ async function startServer(): Promise<void> {
         }
       : {}),
   });
-  app.use("/api/v1/auth", settingsRouter);
+  authRouter.use(settingsRouter);
   app.use("/api/v1", invitationRouter);
   app.use("/api/v1", collaborationRouter);
   app.use("/api/v1", attachmentRouter);
