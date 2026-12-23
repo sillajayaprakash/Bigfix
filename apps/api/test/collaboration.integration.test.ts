@@ -252,11 +252,55 @@ describe("Phase 6 collaboration and Socket.IO", () => {
       .send({ content: "Viewer comment" });
     expect(viewerPost.status).toBe(403);
 
-    // Outsider gets 404
+    // Outsider gets 404 on EVERY comment and notification route
     const outsiderGet = await request(baseUrl)
       .get(commentsUrl)
       .set("Cookie", outsider.cookie);
     expect(outsiderGet.status).toBe(404);
+
+    const outsiderPost = await request(baseUrl)
+      .post(commentsUrl)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie)
+      .set("X-CSRF-Token", outsider.csrfToken)
+      .send({ content: "Outsider comment" });
+    expect(outsiderPost.status).toBe(404);
+
+    const fakeCommentId = new ObjectId().toHexString();
+    const outsiderPatch = await request(baseUrl)
+      .patch(`${commentsUrl}/${fakeCommentId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie)
+      .set("X-CSRF-Token", outsider.csrfToken)
+      .send({ content: "Outsider edit" });
+    expect(outsiderPatch.status).toBe(404);
+
+    const outsiderDelete = await request(baseUrl)
+      .delete(`${commentsUrl}/${fakeCommentId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie)
+      .set("X-CSRF-Token", outsider.csrfToken);
+    expect(outsiderDelete.status).toBe(404);
+
+    const outsiderNotifs = await request(baseUrl)
+      .get(`/api/v1/workspaces/${workspaceId}/notifications`)
+      .set("Cookie", outsider.cookie);
+    expect(outsiderNotifs.status).toBe(404);
+
+    const fakeNotifId = new ObjectId().toHexString();
+    const outsiderRead = await request(baseUrl)
+      .post(`/api/v1/workspaces/${workspaceId}/notifications/${fakeNotifId}/read`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie)
+      .set("X-CSRF-Token", outsider.csrfToken);
+    expect(outsiderRead.status).toBe(404);
+
+    const outsiderReadAll = await request(baseUrl)
+      .post(`/api/v1/workspaces/${workspaceId}/notifications/read-all`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie)
+      .set("X-CSRF-Token", outsider.csrfToken);
+    expect(outsiderReadAll.status).toBe(404);
 
     // Non-member mention rejected (400)
     const badMention = await request(baseUrl)
