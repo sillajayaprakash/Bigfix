@@ -13,8 +13,7 @@ import {
 import { createOpaqueToken, decryptSecret, hashToken } from "../src/auth/crypto.js";
 import { SESSION_COOKIE } from "../src/auth/middleware.js";
 import { dispatchVerificationEmailOnce } from "../src/auth/outbox.js";
-import { createAuthRouter } from "../src/auth/router.js";
-import { createSettingsRouter } from "../src/auth/settings-router.js";
+import { buildApp } from "../src/build-app.js";
 
 const WEB_ORIGIN = "http://127.0.0.1:3000";
 const ENCRYPTION_KEY = Buffer.alloc(32, 7);
@@ -29,19 +28,12 @@ describe("Forgot and reset password", () => {
   let app: ReturnType<typeof createApp>;
 
   function buildTestApp(rateLimitMax = 100) {
-    const authRouter = createAuthRouter(db!, {
+    return buildApp(db!, {
       encryptionKey: ENCRYPTION_KEY,
       webOrigin: WEB_ORIGIN,
       emailDeliveryConfigured: false,
+      rateLimitMax,
     });
-    authRouter.use(
-      createSettingsRouter(db!, {
-        webOrigin: WEB_ORIGIN,
-        encryptionKey: ENCRYPTION_KEY,
-        rateLimitMax,
-      }),
-    );
-    return createApp(authRouter, WEB_ORIGIN);
   }
 
   beforeAll(async () => {
@@ -380,32 +372,33 @@ describe("Forgot and reset password", () => {
   it("keeps public auth routes accessible without a cookie and protects settings routes", async () => {
     const testApp = buildTestApp();
 
-    const publicCalls = [
-      request(testApp)
-        .post("/api/v1/auth/register")
-        .set("Origin", WEB_ORIGIN)
-        .send({}),
-      request(testApp)
-        .post("/api/v1/auth/login")
-        .set("Origin", WEB_ORIGIN)
-        .send({}),
-      request(testApp)
-        .post("/api/v1/auth/verify-email")
-        .set("Origin", WEB_ORIGIN)
-        .send({}),
-      request(testApp)
-        .post("/api/v1/auth/forgot-password")
-        .set("Origin", WEB_ORIGIN)
-        .send({ email: `pub.${randomUUID()}@example.test` }),
-      request(testApp)
-        .post("/api/v1/auth/reset-password")
-        .set("Origin", WEB_ORIGIN)
-        .send({}),
+    const publicCases: Array<{
+      path: string;
+      body: Record<string, unknown>;
+      expectedStatus: number;
+    }> = [
+      { path: "/api/v1/auth/register", body: {}, expectedStatus: 400 },
+      { path: "/api/v1/auth/login", body: {}, expectedStatus: 400 },
+      { path: "/api/v1/auth/verify-email", body: {}, expectedStatus: 400 },
+      {
+        path: "/api/v1/auth/forgot-password",
+        body: { email: `pub.${randomUUID()}@example.test` },
+        expectedStatus: 200,
+      },
+      { path: "/api/v1/auth/reset-password", body: {}, expectedStatus: 400 },
+      {
+        path: "/api/v1/auth/confirm-email-change",
+        body: {},
+        expectedStatus: 400,
+      },
     ];
 
-    for (const call of publicCalls) {
-      const res = await call;
-      expect(res.status).not.toBe(401);
+    for (const tc of publicCases) {
+      const res = await request(testApp)
+        .post(tc.path)
+        .set("Origin", WEB_ORIGIN)
+        .send(tc.body);
+      expect(res.status, tc.path).toBe(tc.expectedStatus);
     }
 
     const protectedCalls = [
@@ -414,6 +407,7 @@ describe("Forgot and reset password", () => {
         .patch("/api/v1/auth/me")
         .set("Origin", WEB_ORIGIN)
         .send({ name: "NoCookie" }),
+      request(testApp).post("/api/v1/auth/logout").set("Origin", WEB_ORIGIN),
       request(testApp)
         .post("/api/v1/auth/change-password")
         .set("Origin", WEB_ORIGIN)
