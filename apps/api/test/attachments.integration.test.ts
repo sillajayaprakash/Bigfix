@@ -69,8 +69,16 @@ describe("Phase 7 attachments", () => {
   });
 
   afterAll(async () => {
-    if (TEST_UPLOAD_DIR.startsWith(os.tmpdir())) {
-      await fsp.rm(TEST_UPLOAD_DIR, { recursive: true, force: true });
+    const resolvedUploadDir = path.resolve(TEST_UPLOAD_DIR);
+    const resolvedTmpDir = path.resolve(os.tmpdir());
+    const rel = path.relative(resolvedTmpDir, resolvedUploadDir);
+    if (
+      rel &&
+      !rel.startsWith("..") &&
+      !path.isAbsolute(rel) &&
+      path.basename(resolvedUploadDir).startsWith("bugtrack_uploads_test_")
+    ) {
+      await fsp.rm(resolvedUploadDir, { recursive: true, force: true });
     }
     if (client) {
       await client.db(TEST_DATABASE).dropDatabase();
