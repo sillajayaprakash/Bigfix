@@ -62,6 +62,7 @@ export interface WorkspaceDocument {
   slug: string;
   ownerId: ObjectId;
   description?: string;
+  attachmentBytesUsed?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -113,6 +114,8 @@ export interface IssueDocument {
   reporterId: ObjectId;
   assigneeId: ObjectId | null;
   version: number;
+  attachmentCount?: number;
+  attachmentBytesUsed?: number;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -156,6 +159,20 @@ export interface NotificationDocument {
   title: string;
   message: string;
   readAt: Date | null;
+  createdAt: Date;
+}
+
+export interface AttachmentDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  issueId: ObjectId;
+  uploadedBy: ObjectId;
+  originalName: string;
+  storageName: string;
+  mimeType: string;
+  fileSize: number;
+  scanStatus: "DEFERRED";
   createdAt: Date;
 }
 
@@ -296,6 +313,19 @@ export async function ensureCollaborationIndexes(db: Db): Promise<void> {
     db.collection<NotificationDocument>("notifications").createIndex(
       { userId: 1, workspaceId: 1, readAt: 1, createdAt: -1 },
       { name: "notifications_user_workspace_read_created" },
+    ),
+  ]);
+}
+
+export async function ensureAttachmentIndexes(db: Db): Promise<void> {
+  await Promise.all([
+    db.collection<AttachmentDocument>("attachments").createIndex(
+      { issueId: 1, createdAt: 1 },
+      { name: "attachments_issue_created" },
+    ),
+    db.collection<AttachmentDocument>("attachments").createIndex(
+      { storageName: 1 },
+      { unique: true, name: "attachments_storage_name_unique" },
     ),
   ]);
 }
