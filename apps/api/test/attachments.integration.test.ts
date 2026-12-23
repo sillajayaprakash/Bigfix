@@ -291,7 +291,7 @@ describe("Phase 7 attachments", () => {
     const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(
       admin,
       [],
-      { issueBytesUsed: 22 * 1024 * 1024 },
+      { issueBytesUsed: 20 * 1024 * 1024 },
     );
     const base = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/attachments`;
 
