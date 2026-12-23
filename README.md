@@ -1,90 +1,53 @@
-# BugTrack — Vibe-Coding Project Blueprint
+# BugTrack
 
-**Status:** Local Phase 1 implementation is authorized; the rest of the project remains in planning/design.
+A full-stack, multi-user bug and issue tracking application built with TypeScript, Next.js, Express, MongoDB, and Socket.IO—configured to run 100% locally at **$0**.
 
-This repository blueprint is the source of truth for product scope, architecture, design handoff, implementation rules, quality gates, and project progress.
+## Features by Phase
+- **Phase 1 — Authentication:** Registration, Mailpit email verification, login/logout, opaque server-managed sessions (`__Host-bugtrack.sid`), CSRF/Origin checks, and encrypted email outbox.
+- **Phase 3 & 3b — Workspaces, Projects & Invitations:** Workspace creation/settings, role-based access (`ADMIN`, `PROJECT_MANAGER`, `DEVELOPER`, `VIEWER`), project CRUD/archive, Mailpit email invitations, Inbox accept/decline, member role management, and atomic last-`ADMIN` protection.
+- **Phase 4 — Issues:** Atomic `PROJECT_KEY-N` issue key allocation in MongoDB transactions, CRUD/archive, workflow statuses (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`), manual `category` selection (DSD-006), integer `version` optimistic locking, search/filter/pagination, and activity history.
+- **Phase 5 — Core UI:** Responsive dark-mode workspace dashboard, real MongoDB aggregation summary, and 4-column Kanban board with keyboard-accessible move controls.
+- **Phase 6 — Collaboration:** Issue comments (plain text, soft delete, member-only `@mentions`), workspace notifications, Notification Bell, and single-process Socket.IO realtime updates (with disconnect on logout, expiry, and member removal).
+- **Phase 7 — Attachments:** Local-disk file uploads (outside the repo), magic-byte + UTF-8 validation, extension matching, atomic workspace/issue quotas, and hardened `fetch`-and-Blob downloads (malware scanning deferred).
+- **User Settings & Forgot Password:** Profile rename, password change (session rotation + revocation), email change (24h single-use token), account deactivation/anonymization (`DSD-024`), and forgot-password reset via `#reset=<token>` fragment.
 
-## Selected decisions
+## Tech Stack & Architecture
+- **Monorepo:** `pnpm` workspaces (`apps/web`, `apps/api`, `packages/contracts`)
+- **Frontend:** Next.js 16, React, TypeScript
+- **Backend:** Express 5, TypeScript, Zod, Argon2id, Multer 2.5.0, Nodemailer, Socket.IO 4.8.4
+- **Database:** MongoDB 9.0.9 (isolated local single-node replica set `rs0` on `127.0.0.1:27018`)
+- **Local Email:** Mailpit (`127.0.0.1:1025` SMTP, `http://127.0.0.1:8025` UI)
 
-- Separate frontend and backend.
-- pnpm monorepo.
-- Next.js + TypeScript frontend.
-- Node.js + Express + TypeScript backend.
-- MongoDB Atlas + Mongoose.
-- Email/password authentication with opaque server-side sessions.
-- Socket.io for real-time collaboration.
-- Redis + BullMQ for caching and background jobs.
-- AWS S3 for private file storage.
-- OpenAI API for AI-assisted issue categorization.
-- Vercel frontend; AWS-hosted persistent API and worker; MongoDB Atlas database.
-- MVP-first delivery.
+## Security Design
+- Opaque server-side sessions (`__Host-bugtrack.sid`, `HttpOnly`, `SameSite=Lax`, `Secure`), `X-CSRF-Token` validation, and strict `Origin` checks.
+- Cross-workspace `404` concealment for non-members on all workspace, project, issue, comment, notification, and attachment routes.
+- Rate limiting per user/IP (`express-rate-limit` with `ipKeyGenerator`).
+- Plain-text rendering (no `dangerouslySetInnerHTML`), escaped regex search, and `Referrer-Policy: no-referrer` on reset pages.
 
-## Before coding
+## Test Strategy
+- Integration tests (`vitest` + `supertest` + `socket.io-client`) run against unique `bugtrack_*_test_<uuid>` databases on `127.0.0.1:27018` and unique temp upload folders inside `os.tmpdir()`, dropping only their own test data.
 
-1. Read `AGENTS.md`.
-2. Read `project-docs/01-product/PROJECT_OVERVIEW.md` and `PRD.md`.
-3. Read the architecture documents relevant to the task.
-4. Complete the Stitch design handoff using `project-docs/03-design/`.
-5. Break the work into tasks in `project-docs/07-project-control/TASK_TRACKER.md`.
-6. Follow the scope in `project-docs/02-architecture/PHASE_1_LOCAL_AUTH_PLAN.md`; no phase beyond local authentication is authorized.
-
-## Phase 1 local workspace
-
-Prerequisites: Node.js 24.x and Corepack. The workspace pins pnpm 12.30.1 through Corepack. Local database setup requires MongoDB Server 9.0.9 and `mongosh`. Mailpit is installed as a user-local binary from its official GitHub release; it is not added to PATH or installed system-wide.
-
-```powershell
-corepack pnpm install
-corepack pnpm mailpit:install # first setup only; verifies the official release SHA-256
-Copy-Item apps\api\.env.example apps\api\.env
-$key = node -p "require('node:crypto').randomBytes(32).toString('base64')"
-$envFile = Get-Content apps\api\.env -Raw
-$envFile = $envFile.Replace("replace-with-a-generated-32-byte-base64-key", $key)
-Set-Content apps\api\.env -Value $envFile -NoNewline
-corepack pnpm db:start
-corepack pnpm db:status
-corepack pnpm mailpit:start
-corepack pnpm mailpit:status
-corepack pnpm dev
-```
-
-BugTrack runs MongoDB as a loopback-only single-node replica set on `127.0.0.1:27018`, using its own data directory under `%LOCALAPPDATA%\BugTrack\MongoDB\9.0.9-rs0`. The existing standalone service on port `27017` is left untouched. The local development URI is `mongodb://127.0.0.1:27018/bugtrack?replicaSet=rs0`. Stop only the BugTrack instance with `corepack pnpm db:stop`.
-
-Mailpit listens only on `127.0.0.1`: its inbox UI/API is at `http://127.0.0.1:8025`, and its SMTP listener is at port `1025`. The API's local `.env` uses this SMTP endpoint; messages are captured locally and are not forwarded. `mailpit:status` confirms both listeners are loopback-only. `mailpit:stop` stops only the managed Mailpit process and deletes its local captured-message database.
-
-The API listens at `http://127.0.0.1:4000`; its liveness check is `http://127.0.0.1:4000/health/live`. The web app listens at `http://127.0.0.1:3000`. Auth endpoints are under `/api/v1/auth`; registration stores verification messages in the encrypted MongoDB outbox and the local worker delivers them to Mailpit.
-
-To check the email-verification flow, open the web app, register a non-sensitive demo identity, then open the matching message in Mailpit at `http://127.0.0.1:8025` and follow its verification link. Return to the app to sign in and use **Sign out**. Verification links expire after 24 hours and work once only.
-
-Stop the web/API processes with Ctrl+C in the development terminal, then stop local services:
-
-```powershell
-corepack pnpm mailpit:stop
-corepack pnpm db:stop
-```
-
-Mailpit v1.35.1 is installed from the official [GitHub release](https://github.com/axllent/mailpit/releases/tag/v1.35.1); the installer verifies archive SHA-256 `9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27` before extraction.
-
-Run checks from the repository root:
-
-```powershell
-corepack pnpm test
-corepack pnpm typecheck
-corepack pnpm lint
-corepack pnpm build
-```
-
-The API integration tests require the local database to be running with `corepack pnpm db:start`; they use a temporary, uniquely named test database and drop it after the run.
-
-The local UI supports registration, email verification, login, current-session restoration, and logout. Do not connect this local workspace to Atlas.
-
-## Documentation map
-
-- `project-docs/01-product/`: product requirements and user workflows.
-- `project-docs/02-architecture/`: technical design and contracts.
-- `project-docs/03-design/`: Stitch handoff and UI rules.
-- `project-docs/04-development/`: engineering process and completion rules.
-- `project-docs/05-quality/`: tests, acceptance criteria and security.
-- `project-docs/06-deployment/`: deployment and operations.
-- `project-docs/07-project-control/`: status, tasks, decisions and continuity.
-
-When a decision changes, update the relevant specification and `DECISION_LOG.md`. Do not silently diverge from this blueprint.
+## Windows Setup & Run Steps
+1. **Prerequisites:** Node.js 24 LTS, `corepack enable`, MongoDB 9.x, and Mailpit.
+2. **Install dependencies:**
+   ```powershell
+   corepack pnpm install
+   ```
+3. **Configure environment:** Copy `apps/api/.env.example` to `apps/api/.env` and set a random 32-byte base64 `AUTH_TOKEN_ENCRYPTION_KEY`.
+4. **Start local services:**
+   ```powershell
+   corepack pnpm db:start
+   corepack pnpm mailpit:start
+   ```
+5. **Run tests, typecheck, lint, and build:**
+   ```powershell
+   corepack pnpm test
+   corepack pnpm typecheck
+   corepack pnpm lint
+   corepack pnpm build
+   ```
+6. **Start the app:**
+   ```powershell
+   corepack pnpm dev
+   ```
+   Open `http://127.0.0.1:3000` (Web) and `http://127.0.0.1:8025` (Mailpit).
