@@ -228,6 +228,38 @@ export const notificationListQuerySchema = z.object({
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
 export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
 
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+  })
+  .strict();
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: z.string().min(12).max(128),
+  })
+  .strict();
+
+export const changeEmailSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newEmail: emailSchema,
+  })
+  .strict();
+
+export const confirmEmailChangeSchema = z
+  .object({
+    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  })
+  .strict();
+
+export const deleteAccountSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;

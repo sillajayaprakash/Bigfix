@@ -8,6 +8,10 @@ export interface UserDocument {
   passwordHash: string;
   isEmailVerified: boolean;
   isActive: boolean;
+  pendingEmail?: string;
+  pendingEmailTokenHash?: string;
+  pendingEmailExpiresAt?: Date;
+  deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
