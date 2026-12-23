@@ -225,10 +225,15 @@ describe("User Settings", () => {
       | string[]
       | string
       | undefined;
-    const firstCookie = Array.isArray(rawSetCookie)
-      ? rawSetCookie[0]
-      : rawSetCookie;
-    const newCookie = (firstCookie ?? "").split(";")[0] ?? "";
+    const cookieList = Array.isArray(rawSetCookie)
+      ? rawSetCookie
+      : rawSetCookie
+        ? [rawSetCookie]
+        : [];
+    const rotatedCookieHeader = [...cookieList]
+      .reverse()
+      .find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+    const newCookie = (rotatedCookieHeader ?? "").split(";")[0] ?? "";
     expect(newCookie).toContain(SESSION_COOKIE);
     const meRes = await request(testApp)
       .get("/api/v1/auth/me")
