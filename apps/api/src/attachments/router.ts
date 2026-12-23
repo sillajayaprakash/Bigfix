@@ -35,6 +35,14 @@ const WRITE_ROLES: readonly WorkspaceRole[] = [
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
+const ALLOWED_EXTENSIONS_BY_MIME: Record<string, readonly string[]> = {
+  "image/png": [".png"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/webp": [".webp"],
+  "application/pdf": [".pdf"],
+  "text/plain": [".txt", ".log", ".md"],
+};
+
 export function getDefaultUploadDir(): string {
   return (
     process.env.UPLOAD_DIR ??
@@ -356,8 +364,21 @@ export function createAttachmentRouter(
           return;
         }
 
-        const fileSize = request.file.size;
         const originalName = sanitizeFilename(request.file.originalname);
+        const ext = path.extname(originalName).toLowerCase();
+        const allowedExts = ALLOWED_EXTENSIONS_BY_MIME[detectedMime] ?? [];
+        if (!allowedExts.includes(ext)) {
+          await fsp.unlink(tempPath).catch(() => {});
+          sendError(
+            response,
+            415,
+            "UNSUPPORTED_MEDIA_TYPE",
+            "File extension does not match detected file content.",
+          );
+          return;
+        }
+
+        const fileSize = request.file.size;
         const storageName = `${randomUUID()}.bin`;
         const finalPath = path.join(uploadDir, storageName);
         const now = new Date();

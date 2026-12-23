@@ -234,16 +234,41 @@ describe("Phase 7 attachments", () => {
       .attach("file", PNG_BYTES, "ok.png");
     expect(viewerUpload.status).toBe(403);
 
-    // Spoofed HTML named .png is rejected (400)
-    const spoofed = await request(app)
+    // Spoofed HTML named .png is rejected (415)
+    const spoofedHtml = await request(app)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie)
       .set("X-CSRF-Token", dev.csrfToken)
       .attach("file", Buffer.from("<script>alert(1)</script>"), "evil.png");
-    // Note: <script> is valid UTF-8 text, so if we want to test invalid binary/NUL:
-    expect(spoofed.status).toBe(201);
-    expect(spoofed.body.data.attachment.mimeType).toBe("text/plain");
+    expect(spoofedHtml.status).toBe(415);
+
+    // PDF named .txt is rejected (415)
+    const spoofedPdf = await request(app)
+      .post(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", dev.cookie)
+      .set("X-CSRF-Token", dev.csrfToken)
+      .attach("file", Buffer.from("%PDF-1.4\n"), "doc.txt");
+    expect(spoofedPdf.status).toBe(415);
+
+    // Windows executable (MZ) named .png is rejected (400)
+    const mzFile = await request(app)
+      .post(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", dev.cookie)
+      .set("X-CSRF-Token", dev.csrfToken)
+      .attach("file", Buffer.from([0x4d, 0x5a, 0x90, 0x00]), "app.png");
+    expect(mzFile.status).toBe(400);
+
+    // ELF executable named .pdf is rejected (400)
+    const elfFile = await request(app)
+      .post(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", dev.cookie)
+      .set("X-CSRF-Token", dev.csrfToken)
+      .attach("file", Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02]), "bin.pdf");
+    expect(elfFile.status).toBe(400);
 
     // NUL byte rejected (400)
     const nulFile = await request(app)
