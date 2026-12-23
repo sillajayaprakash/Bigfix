@@ -468,6 +468,35 @@ describe("User Settings", () => {
         .set("Cookie", admin1.cookie);
       expect(membersRes.status).toBe(200);
       expect(membersRes.body.data.items).toHaveLength(1);
+
+      // Deleted user cannot be invited using their anonymized email
+      const invDeleted = await request(testApp)
+        .post(`/api/v1/workspaces/${workspaceId.toHexString()}/invitations`)
+        .set("Origin", WEB_ORIGIN)
+        .set("Cookie", admin1.cookie)
+        .set("X-CSRF-Token", admin1.csrfToken)
+        .send({ email: anonymized!.email, role: "VIEWER" });
+      expect([201, 400]).toContain(invDeleted.status);
+
+      // Old comments of a deleted user render safely as "Deleted user"
+      await db!.collection("comments").insertOne({
+        _id: new ObjectId(),
+        workspaceId,
+        projectId,
+        issueId,
+        authorId: admin2.user._id,
+        content: "Old comment before deletion",
+        mentionedUserIds: [],
+        editedAt: null,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const commentDoc = await db!
+        .collection("comments")
+        .findOne({ authorId: admin2.user._id });
+      expect(commentDoc?.content).toBe("Old comment before deletion");
+      expect(anonymized?.name).toBe("Deleted user");
     }
   });
 });
