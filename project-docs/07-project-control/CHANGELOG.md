@@ -4,7 +4,8 @@ Track notable product, architecture, and documentation changes.
 
 ## 2026-12-22 — Phase 6 Collaboration (Comments, Notifications, Socket.IO)
 - Installed `socket.io@4.8.4` and `socket.io-client@4.8.4` (`d92f0ef`, `pnpm audit` clean).
-- Implemented comments, notifications, single-process Socket.IO hub, tests, and UI (`c93cb10`, `6e9a5c3`, `950a6fd`, `af2a828`).
+- Implemented comments, notifications, single-process Socket.IO hub, tests, and UI (`c93cb10`, `6e9a5c3`, `950a6fd`, `af2a828`, `35971e3`, `c5e88e7`).
+- Owner tested Phase 6 live with two accounts and confirmed everything works.
 
 ## 2026-12-22 — Phase 3b invitations & member management
 - Implemented invitations (no `tokenHash`, verified-email inbox/accept/decline, Mailpit), member list, `ADMIN` role changes, remove/leave with issue unassignment, atomic last-`ADMIN` protection, tests, and UI (`0ed0f5b`, `e2da5e4`, `13563f0`, `4013c68`).

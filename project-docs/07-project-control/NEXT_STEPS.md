@@ -7,7 +7,8 @@ Phases 1, 3 (including 3b), 4, 5, and 6 (Collaboration: comments, notifications,
 - Installed exact `socket.io@4.8.4` and `socket.io-client@4.8.4` (`d92f0ef`, `pnpm audit` clean).
 - Added `comments` and `notifications` models/indexes + `resend` role/expiry tests (`c93cb10`).
 - Implemented comments/notifications API and Socket.IO hub (`6e9a5c3`): exact `WEB_ORIGIN` CORS, session-cookie auth without extending idle timer, `join`/`leave` with membership verification, ID-only events after DB write, and immediate socket disconnect on member removal/leave. Lost events are recovered by refetching over REST on reconnect.
-- Added collaboration & Socket.IO isolation tests (`950a6fd`) and Comments + Notifications UI (`af2a828`).
+- Added collaboration & Socket.IO isolation tests (`950a6fd`) and Comments + Notifications UI (`af2a828`), plus notification bell (`c5e88e7`), socket logout/expiry disconnect (`35971e3`), and test fixes (`fa1f8ac`, `a111493`, `0b90c25`, `0707747`).
+- Owner tested Phase 6 live with two accounts (comments, mention notifications, bell, logout, and member removal) and confirmed everything works.
 
 ## Latest implementation update — Phase 3b invitations & member management
 - Added `invitations` collection/indexes (no `tokenHash`, no TTL deletion) and `createInvitationSchema` / `updateMemberRoleSchema` (`0ed0f5b`).
