@@ -1,7 +1,13 @@
 # Next Steps — Handoff Note
 
 ## Current state
-Phases 1, 3 (including 3b), 4, 5, and 6 (Collaboration: comments, notifications, single-process Socket.IO) are implemented locally ($0, AI deferred, manual category required). No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+Phases 1, 3 (including 3b), 4, 5, 6, and 7 (Attachments: local disk, $0, malware scan deferred) are implemented locally. No other roadmap items are newly authorized or marked complete; DPLAN-021 remains IN_PROGRESS.
+
+## Latest implementation update — Phase 7 Attachments
+- Installed exact `multer@2.5.0` and `@types/multer@2.3.0` (`cdc2b79`, `pnpm audit` clean).
+- Added `attachments` collection/indexes and atomic quota counters (`2208a11`).
+- Implemented local-disk upload/download/delete API (`09315d6`) with magic-byte + UTF-8 validation, atomic quota reservation, hardened download headers, and 24h stale temp-file cleanup.
+- Added isolation/quota-race tests (`a723b6b`) and Attachments UI with `fetch`-and-Blob download (`7ea978f`).
 
 ## Latest implementation update — Phase 6 Collaboration
 - Installed exact `socket.io@4.8.4` and `socket.io-client@4.8.4` (`d92f0ef`, `pnpm audit` clean).

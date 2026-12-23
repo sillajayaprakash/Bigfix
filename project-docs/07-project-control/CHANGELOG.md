@@ -2,6 +2,10 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-23 — Phase 7 Attachments (Local Disk, $0)
+- Installed `multer@2.5.0` (`cdc2b79`, `pnpm audit` clean).
+- Implemented attachment models, upload/download/delete API with magic-byte validation & atomic quotas, tests, and UI (`2208a11`, `09315d6`, `a723b6b`, `7ea978f`).
+
 ## 2026-12-22 — Phase 6 Collaboration (Comments, Notifications, Socket.IO)
 - Installed `socket.io@4.8.4` and `socket.io-client@4.8.4` (`d92f0ef`, `pnpm audit` clean).
 - Implemented comments, notifications, single-process Socket.IO hub, tests, and UI (`c93cb10`, `6e9a5c3`, `950a6fd`, `af2a828`, `35971e3`, `c5e88e7`).
