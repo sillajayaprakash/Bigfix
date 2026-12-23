@@ -304,6 +304,14 @@ describe("Phase 6 collaboration and Socket.IO", () => {
       .set("X-CSRF-Token", outsider.csrfToken);
     expect(outsiderReadAll.status).toBe(404);
 
+    // Control: the same outsider gets 200 on a workspace where they ARE a member
+    const outsiderOwn = await seedWorkspaceIssue(outsider, []);
+    const outsiderOwnNotifs = await request(baseUrl)
+      .get(`/api/v1/workspaces/${outsiderOwn.workspaceId}/notifications`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie);
+    expect(outsiderOwnNotifs.status).toBe(200);
+
     // Non-member mention rejected (400)
     const badMention = await request(baseUrl)
       .post(commentsUrl)
