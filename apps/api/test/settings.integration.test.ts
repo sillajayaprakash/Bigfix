@@ -292,6 +292,25 @@ describe("User Settings", () => {
       .set("Origin", WEB_ORIGIN)
       .send({ token: r1.status === 200 ? tok1 : tok2 });
     expect(reuseRes.status).toBe(400);
+
+    // Expired token fails (400)
+    const expiredActor = await createActor("ExpiredEmailUser");
+    const expiredTok = createOpaqueToken();
+    await db!.collection<UserDocument>("users").updateOne(
+      { _id: expiredActor.user._id },
+      {
+        $set: {
+          pendingEmail: `exp.${randomUUID()}@example.test`,
+          pendingEmailTokenHash: hashToken(expiredTok),
+          pendingEmailExpiresAt: new Date(Date.now() - 1000),
+        },
+      },
+    );
+    const expiredRes = await request(testApp)
+      .post("/api/v1/auth/confirm-email-change")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: expiredTok });
+    expect(expiredRes.status).toBe(400);
   });
 
   it("blocks sole-ADMIN deletion, prevents concurrent race, and anonymizes on delete", async () => {
