@@ -19,6 +19,7 @@ import {
   createAttachmentRouter,
   getDefaultUploadDir,
 } from "./attachments/router.js";
+import { createSettingsRouter } from "./auth/settings-router.js";
 import { createRealtimeHub } from "./realtime/socket.js";
 import {
   parseSmtpConfiguration,
@@ -92,6 +93,21 @@ async function startServer(): Promise<void> {
   });
   const collaborationRouter = createCollaborationRouter(db, realtime);
   const attachmentRouter = createAttachmentRouter(db, uploadDir);
+  const settingsRouter = createSettingsRouter(db, {
+    webOrigin,
+    realtime,
+    ...(process.env.SMTP_HOST
+      ? {
+          smtp: {
+            host: process.env.SMTP_HOST,
+            port: Number(process.env.SMTP_PORT ?? 1025),
+            secure: process.env.SMTP_SECURE === "true",
+            from: process.env.MAIL_FROM ?? "BugTrack <no-reply@localhost>",
+          },
+        }
+      : {}),
+  });
+  app.use("/api/v1/auth", settingsRouter);
   app.use("/api/v1", invitationRouter);
   app.use("/api/v1", collaborationRouter);
   app.use("/api/v1", attachmentRouter);
