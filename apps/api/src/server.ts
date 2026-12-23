@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import {
+  ensureAttachmentIndexes,
   ensureAuthIndexes,
   ensureCollaborationIndexes,
   ensureInvitationIndexes,
@@ -13,6 +14,11 @@ import { createWorkspaceProjectRouter } from "./workspaces/router.js";
 import { createIssueRouter } from "./issues/router.js";
 import { createInvitationRouter } from "./invitations/router.js";
 import { createCollaborationRouter } from "./collaboration/router.js";
+import {
+  cleanupStaleTempFiles,
+  createAttachmentRouter,
+  getDefaultUploadDir,
+} from "./attachments/router.js";
 import { createRealtimeHub } from "./realtime/socket.js";
 import {
   parseSmtpConfiguration,
@@ -50,6 +56,9 @@ async function startServer(): Promise<void> {
   await ensureIssueIndexes(db);
   await ensureInvitationIndexes(db);
   await ensureCollaborationIndexes(db);
+  await ensureAttachmentIndexes(db);
+  const uploadDir = getDefaultUploadDir();
+  await cleanupStaleTempFiles(uploadDir);
 
   const authRouter = createAuthRouter(db, {
     encryptionKey,
@@ -82,8 +91,10 @@ async function startServer(): Promise<void> {
       : {}),
   });
   const collaborationRouter = createCollaborationRouter(db, realtime);
+  const attachmentRouter = createAttachmentRouter(db, uploadDir);
   app.use("/api/v1", invitationRouter);
   app.use("/api/v1", collaborationRouter);
+  app.use("/api/v1", attachmentRouter);
   const server = httpServer.listen(port, "127.0.0.1", () => {
     console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
   });
