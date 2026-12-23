@@ -42,7 +42,7 @@ export interface SessionDocument {
 
 export interface VerificationEmailOutboxDocument {
   _id: ObjectId;
-  type: "verification_email";
+  type: "verification_email" | "password_reset";
   recipient?: string;
   name?: string;
   payload?: {

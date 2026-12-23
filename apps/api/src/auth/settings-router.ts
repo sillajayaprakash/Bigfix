@@ -70,6 +70,7 @@ export interface SettingsRouterOptions {
   webOrigin: string;
   encryptionKey?: Buffer;
   realtime?: RealtimeHub;
+  rateLimitMax?: number;
   smtp?: {
     host: string;
     port: number;
@@ -100,7 +101,7 @@ export function createSettingsRouter(
 
   const settingsRateLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 10,
+    max: options.rateLimitMax ?? 10,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (request, response) => {
@@ -719,14 +720,14 @@ export function createSettingsRouter(
             },
           );
 
-          const resetUrl = `${options.webOrigin}/#reset=${rawToken}`;
           if (options.encryptionKey) {
             await outbox.insertOne({
               _id: new ObjectId(),
-              type: "verification_email",
+              type: "password_reset",
               recipient: email,
+              name: user.name,
               payload: {
-                token: encryptSecret(resetUrl, options.encryptionKey),
+                token: encryptSecret(rawToken, options.encryptionKey),
               },
               status: "pending",
               attempts: 0,

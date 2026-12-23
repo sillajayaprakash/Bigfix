@@ -3,6 +3,7 @@ import { createTransport } from "nodemailer";
 import { type Db } from "mongodb";
 import { decryptSecret, hashToken } from "./crypto.js";
 import {
+  type UserDocument,
   type VerificationEmailOutboxDocument,
   type VerificationTokenDocument,
 } from "./collections.js";
@@ -27,7 +28,7 @@ export async function dispatchVerificationEmailOnce(
   const leaseId = randomUUID();
   const event = await outbox.findOneAndUpdate(
     {
-      type: "verification_email",
+      type: { $in: ["verification_email", "password_reset"] },
       $or: [
         { status: "pending", availableAt: { $lte: now } },
         { status: "processing", leaseExpiresAt: { $lte: now } },
@@ -99,14 +100,26 @@ export async function dispatchVerificationEmailOnce(
     });
     return "failed";
   }
-  const verificationToken = await db
-    .collection<VerificationTokenDocument>("verification_tokens")
-    .findOne({
-      tokenHash: hashToken(token),
-      expiresAt: { $gt: now },
-    });
+  const isPasswordReset = event.type === "password_reset";
+  const tokenValid = isPasswordReset
+    ? Boolean(
+        await db.collection<UserDocument>("users").findOne({
+          email: event.recipient,
+          isActive: true,
+          passwordResetTokenHash: hashToken(token),
+          passwordResetExpiresAt: { $gt: now },
+        }),
+      )
+    : Boolean(
+        await db
+          .collection<VerificationTokenDocument>("verification_tokens")
+          .findOne({
+            tokenHash: hashToken(token),
+            expiresAt: { $gt: now },
+          }),
+      );
 
-  if (!verificationToken) {
+  if (!tokenValid) {
     await outbox.updateOne(
       { _id: event._id, leaseId },
       {
@@ -124,13 +137,22 @@ export async function dispatchVerificationEmailOnce(
   }
 
   try {
-    const verificationUrl = new URL("/", webOrigin);
-    verificationUrl.searchParams.set("token", token);
-    await sendEmail({
-      to: event.recipient,
-      subject: "Verify your BugTrack email",
-      text: `Hello ${event.name},\n\nVerify your email address by opening this link:\n${verificationUrl.toString()}\n\nThis link expires in 24 hours. If you did not create this account, you can ignore this message.`,
-    });
+    if (isPasswordReset) {
+      const resetUrl = `${webOrigin.replace(/\/$/, "")}/#reset=${token}`;
+      await sendEmail({
+        to: event.recipient,
+        subject: "Reset your BugTrack password",
+        text: `Hello ${event.name},\n\nReset your BugTrack password by opening this link:\n${resetUrl}\n\nThis link expires in 1 hour. If you did not request a password reset, you can ignore this message.`,
+      });
+    } else {
+      const verificationUrl = new URL("/", webOrigin);
+      verificationUrl.searchParams.set("token", token);
+      await sendEmail({
+        to: event.recipient,
+        subject: "Verify your BugTrack email",
+        text: `Hello ${event.name},\n\nVerify your email address by opening this link:\n${verificationUrl.toString()}\n\nThis link expires in 24 hours. If you did not create this account, you can ignore this message.`,
+      });
+    }
   } catch (error) {
     const attempts = event.attempts;
     const isTerminal = attempts >= 5;
