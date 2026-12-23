@@ -28,7 +28,7 @@ describe("Forgot and reset password", () => {
   let db: Db | undefined;
   let app: ReturnType<typeof createApp>;
 
-  function buildTestApp() {
+  function buildTestApp(rateLimitMax = 100) {
     const authRouter = createAuthRouter(db!, {
       encryptionKey: ENCRYPTION_KEY,
       webOrigin: WEB_ORIGIN,
@@ -38,6 +38,7 @@ describe("Forgot and reset password", () => {
       createSettingsRouter(db!, {
         webOrigin: WEB_ORIGIN,
         encryptionKey: ENCRYPTION_KEY,
+        rateLimitMax,
       }),
     );
     return createApp(authRouter, WEB_ORIGIN);
@@ -130,10 +131,9 @@ describe("Forgot and reset password", () => {
     const outboxDoc = await db!
       .collection<VerificationEmailOutboxDocument>("outbox_events")
       .findOne({ recipient: unverified.user.email });
+    expect(outboxDoc?.type).toBe("password_reset");
     expect(outboxDoc?.payload?.token).toBeDefined();
-    const resetUrl = decryptSecret(outboxDoc!.payload!.token, ENCRYPTION_KEY);
-    expect(resetUrl).toContain(`${WEB_ORIGIN}/#reset=`);
-    const rawToken = resetUrl.split("#reset=")[1]!;
+    const rawToken = decryptSecret(outboxDoc!.payload!.token, ENCRYPTION_KEY);
 
     await seedSession(unverified.user._id);
 
@@ -322,49 +322,51 @@ describe("Forgot and reset password", () => {
     expect(r3.status).toBe(400);
   });
 
-  it("retries outbox delivery when mail transport fails", async () => {
-    const now = new Date();
-    const { encryptSecret } = await import("../src/auth/crypto.js");
-    const rawTok = createOpaqueToken();
+  it("retries outbox delivery when mail transport fails, then sends #reset= link", async () => {
+    const testApp = buildTestApp();
     const retryUser = await seedUser("RetryUser");
-    await db!.collection("verification_tokens").insertOne({
-      _id: new ObjectId(),
-      userId: retryUser.user._id,
-      tokenHash: hashToken(rawTok),
-      expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
-      usedAt: null,
-      createdAt: now,
-    });
-    await db!.collection<VerificationEmailOutboxDocument>("outbox_events").insertOne({
-      _id: new ObjectId(),
-      type: "verification_email",
-      recipient: retryUser.user.email,
-      name: "Retry User",
-      payload: {
-        token: encryptSecret(rawTok, ENCRYPTION_KEY),
-      },
-      status: "pending",
-      attempts: 0,
-      availableAt: now,
-      createdAt: now,
-    });
+    await request(testApp)
+      .post("/api/v1/auth/forgot-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ email: retryUser.user.email });
 
-    const result = await dispatchVerificationEmailOnce(
+    const failResult = await dispatchVerificationEmailOnce(
       db!,
       ENCRYPTION_KEY,
       WEB_ORIGIN,
       async () => {
         throw new Error("Simulated SMTP failure");
       },
-      now,
     );
-    expect(result).toBe("retrying");
+    expect(failResult).toBe("retrying");
+
+    let capturedText = "";
+    const sendResult = await dispatchVerificationEmailOnce(
+      db!,
+      ENCRYPTION_KEY,
+      WEB_ORIGIN,
+      async (mail) => {
+        capturedText = mail.text;
+      },
+      new Date(Date.now() + 120_000),
+    );
+    expect(sendResult).toBe("sent");
+    expect(capturedText).toContain(`${WEB_ORIGIN}/#reset=`);
+
+    const match = capturedText.match(/#reset=([A-Za-z0-9_-]{43})/);
+    expect(match?.[1]).toBeDefined();
+    const resetRes = await request(testApp)
+      .post("/api/v1/auth/reset-password")
+      .set("Origin", WEB_ORIGIN)
+      .send({ token: match![1], newPassword: "RetryNewPassword123!" });
+    expect(resetRes.status).toBe(200);
   });
 
   it("enforces per-IP rate limit on forgot-password", async () => {
+    const testApp = buildTestApp(10);
     let lastStatus = 200;
     for (let i = 0; i < 12; i += 1) {
-      const res = await request(app)
+      const res = await request(testApp)
         .post("/api/v1/auth/forgot-password")
         .set("Origin", WEB_ORIGIN)
         .send({ email: `ratelimit.${i}@example.test` });
