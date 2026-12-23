@@ -47,7 +47,6 @@ interface Actor {
 describe("Phase 7 attachments", () => {
   let client: MongoClient | undefined;
   let db: Db | undefined;
-  let app: ReturnType<typeof createApp>;
 
   beforeAll(async () => {
     client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
@@ -194,7 +193,36 @@ describe("Phase 7 attachments", () => {
     };
   }
 
+  function createTestUploadApp() {
+    const dir = path.join(os.tmpdir(), `bugtrack_uploads_test_${randomUUID()}`);
+    const testApp = createApp(
+      undefined,
+      WEB_ORIGIN,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      createAttachmentRouter(db!, dir),
+    );
+    const cleanup = async () => {
+      const resolvedUploadDir = path.resolve(dir);
+      const resolvedTmpDir = path.resolve(os.tmpdir());
+      const rel = path.relative(resolvedTmpDir, resolvedUploadDir);
+      if (
+        rel &&
+        !rel.startsWith("..") &&
+        !path.isAbsolute(rel) &&
+        path.basename(resolvedUploadDir).startsWith("bugtrack_uploads_test_")
+      ) {
+        await fsp.rm(resolvedUploadDir, { recursive: true, force: true });
+      }
+    };
+    return { testApp, dir, cleanup };
+  }
+
   it("enforces magic-byte validation, roles, 404 isolation, and download headers", async () => {
+    const { testApp, cleanup } = createTestUploadApp();
+    try {
     const admin = await createActor("AttAdmin");
     const pm = await createActor("AttPM");
     const dev = await createActor("AttDev");
@@ -210,14 +238,14 @@ describe("Phase 7 attachments", () => {
     const base = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/attachments`;
 
     // Outsider gets 404; control: outsider gets 200 on own workspace
-    const outsiderList = await request(app)
+    const outsiderList = await request(testApp)
       .get(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", outsider.cookie);
     expect(outsiderList.status).toBe(404);
 
     const own = await seedWorkspaceIssue(outsider, []);
-    const ownList = await request(app)
+    const ownList = await request(testApp)
       .get(
         `/api/v1/workspaces/${own.workspaceId}/projects/${own.projectId}/issues/${own.issueId}/attachments`,
       )
@@ -226,7 +254,7 @@ describe("Phase 7 attachments", () => {
     expect(ownList.status).toBe(200);
 
     // VIEWER cannot upload (403)
-    const viewerUpload = await request(app)
+    const viewerUpload = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", viewer.cookie)
@@ -235,7 +263,7 @@ describe("Phase 7 attachments", () => {
     expect(viewerUpload.status).toBe(403);
 
     // Spoofed HTML named .png is rejected (415)
-    const spoofedHtml = await request(app)
+    const spoofedHtml = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie)
@@ -244,7 +272,7 @@ describe("Phase 7 attachments", () => {
     expect(spoofedHtml.status).toBe(415);
 
     // PDF named .txt is rejected (415)
-    const spoofedPdf = await request(app)
+    const spoofedPdf = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie)
@@ -253,7 +281,7 @@ describe("Phase 7 attachments", () => {
     expect(spoofedPdf.status).toBe(415);
 
     // Windows executable (MZ) named .png is rejected (400)
-    const mzFile = await request(app)
+    const mzFile = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie)
@@ -262,7 +290,7 @@ describe("Phase 7 attachments", () => {
     expect(mzFile.status).toBe(400);
 
     // ELF executable named .pdf is rejected (400)
-    const elfFile = await request(app)
+    const elfFile = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie)
@@ -271,7 +299,7 @@ describe("Phase 7 attachments", () => {
     expect(elfFile.status).toBe(400);
 
     // NUL byte rejected (400)
-    const nulFile = await request(app)
+    const nulFile = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", dev.cookie)
@@ -280,7 +308,7 @@ describe("Phase 7 attachments", () => {
     expect(nulFile.status).toBe(400);
 
     // Valid PNG with path traversal & Windows reserved name
-    const validPng = await request(app)
+    const validPng = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", pm.cookie)
@@ -293,7 +321,7 @@ describe("Phase 7 attachments", () => {
     const attId = validPng.body.data.attachment.id as string;
 
     // Download headers
-    const dl = await request(app)
+    const dl = await request(testApp)
       .get(`${base}/${attId}/download`)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", viewer.cookie);
@@ -305,7 +333,7 @@ describe("Phase 7 attachments", () => {
     expect(dl.headers["content-disposition"]).toContain("attachment;");
 
     // Delete logs activity
-    const del = await request(app)
+    const del = await request(testApp)
       .delete(`${base}/${attId}`)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", admin.cookie)
@@ -317,9 +345,14 @@ describe("Phase 7 attachments", () => {
       .find({ issueId: new ObjectId(issueId) })
       .toArray();
     expect(acts.length).toBeGreaterThanOrEqual(2);
-  });
+    } finally {
+      await cleanup();
+    }
+  }, 30_000);
 
   it("enforces atomic quota reservation under concurrent uploads", async () => {
+    const { testApp, cleanup } = createTestUploadApp();
+    try {
     const admin = await createActor("QuotaAdmin");
     const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(
       admin,
@@ -330,13 +363,13 @@ describe("Phase 7 attachments", () => {
 
     const bigBuf = Buffer.concat([PNG_BYTES, Buffer.alloc(4 * 1024 * 1024, 1)]);
     const [r1, r2] = await Promise.all([
-      request(app)
+      request(testApp)
         .post(base)
         .set("Origin", WEB_ORIGIN)
         .set("Cookie", admin.cookie)
         .set("X-CSRF-Token", admin.csrfToken)
         .attach("file", bigBuf, "one.png"),
-      request(app)
+      request(testApp)
         .post(base)
         .set("Origin", WEB_ORIGIN)
         .set("Cookie", admin.cookie)
@@ -346,9 +379,14 @@ describe("Phase 7 attachments", () => {
 
     const statuses = [r1.status, r2.status].sort();
     expect(statuses).toEqual([201, 409]);
-  });
+    } finally {
+      await cleanup();
+    }
+  }, 30_000);
 
   it("cleans up DB record, quota, and temp file if move fails after commit", async () => {
+    const { testApp, dir, cleanup } = createTestUploadApp();
+    try {
     const admin = await createActor("MoveFailAdmin");
     const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(
       admin,
@@ -360,7 +398,7 @@ describe("Phase 7 attachments", () => {
       .spyOn(fsp, "rename")
       .mockRejectedValueOnce(new Error("Simulated disk move failure"));
 
-    const res = await request(app)
+    const res = await request(testApp)
       .post(base)
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", admin.cookie)
@@ -381,7 +419,10 @@ describe("Phase 7 attachments", () => {
       .countDocuments({ issueId: new ObjectId(issueId) });
     expect(attCount).toBe(0);
 
-    const tmpFiles = await fsp.readdir(path.join(TEST_UPLOAD_DIR, "tmp"));
+    const tmpFiles = await fsp.readdir(path.join(dir, "tmp"));
     expect(tmpFiles).toHaveLength(0);
-  });
+    } finally {
+      await cleanup();
+    }
+  }, 30_000);
 });
