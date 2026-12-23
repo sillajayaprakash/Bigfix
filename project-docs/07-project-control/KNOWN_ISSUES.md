@@ -19,6 +19,7 @@ The local authentication baseline and the specifically authorized Phase 3 worksp
 - Project visibility in the implemented Phase 3 slice is workspace-wide through membership; no project-specific visibility model is implemented.
 - Exact status transition matrix and who can perform each transition.
 - Attachment retention, malware scanning, and deletion policy. (In the local $0 Phase 7 slice, malware scanning is **deferred** (`scanStatus: "DEFERRED"`), and the local upload folder `%LOCALAPPDATA%\BugTrack\uploads` is **not** backed up by Git or GitHub—back it up manually by copying that folder alongside your `mongodump`.)
+- Forgot-password per-email cooldown (2 minutes) and daily cap (5/day) trade-off: an attacker who knows a user's email could trigger the cooldown/cap to temporarily block that user's reset emails; timing differences between known and unknown emails are minimized by equivalent DB operations, though minor network/DB variance remains.
 - Whether Redis is AWS ElastiCache from the first deployed environment.
 - Final OpenAI model, usage budget, and data handling policy.
 

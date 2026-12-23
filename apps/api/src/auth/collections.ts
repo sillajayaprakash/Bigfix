@@ -11,6 +11,11 @@ export interface UserDocument {
   pendingEmail?: string;
   pendingEmailTokenHash?: string;
   pendingEmailExpiresAt?: Date;
+  passwordResetTokenHash?: string;
+  passwordResetExpiresAt?: Date;
+  passwordResetLastSentAt?: Date;
+  passwordResetDailyCount?: number;
+  passwordResetDailyDate?: string;
   deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
