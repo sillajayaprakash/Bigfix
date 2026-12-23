@@ -7,6 +7,7 @@ Phases 1, 3 (including 3b), 4, 5, 6, 7, and User Settings (profile, password cha
 - Recorded `DSD-024` (account deletion = deactivate and anonymize, not hard deletion) and added strict Zod schemas (`9f74812`).
 - Implemented `PATCH /auth/me`, `POST /auth/change-password` (revokes other sessions, rotates current cookie), `POST /auth/change-email`, `POST /auth/confirm-email-change` (token-only), and `POST /auth/delete-account` (`adminChangeCounter` lock) (`d4fae51`, `b04ded8`).
 - Added User Settings UI (`account-settings-panel.tsx`).
+- Owner tested User Settings and pushed to private GitHub remote.
 - **Planned for later (not implemented):** Forgot-password reset by email.
 
 ## Latest implementation update — Phase 7 Attachments
