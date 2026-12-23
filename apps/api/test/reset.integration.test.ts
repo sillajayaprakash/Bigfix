@@ -28,24 +28,27 @@ describe("Forgot and reset password", () => {
   let db: Db | undefined;
   let app: ReturnType<typeof createApp>;
 
-  beforeAll(async () => {
-    client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
-    await client.connect();
-    db = client.db(TEST_DATABASE);
-    await ensureAuthIndexes(db);
-
-    const authRouter = createAuthRouter(db, {
+  function buildTestApp() {
+    const authRouter = createAuthRouter(db!, {
       encryptionKey: ENCRYPTION_KEY,
       webOrigin: WEB_ORIGIN,
       emailDeliveryConfigured: false,
     });
     authRouter.use(
-      createSettingsRouter(db, {
+      createSettingsRouter(db!, {
         webOrigin: WEB_ORIGIN,
         encryptionKey: ENCRYPTION_KEY,
       }),
     );
-    app = createApp(authRouter, WEB_ORIGIN);
+    return createApp(authRouter, WEB_ORIGIN);
+  }
+
+  beforeAll(async () => {
+    client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
+    await client.connect();
+    db = client.db(TEST_DATABASE);
+    await ensureAuthIndexes(db);
+    app = buildTestApp();
   });
 
   afterAll(async () => {
@@ -117,14 +120,15 @@ describe("Forgot and reset password", () => {
   });
 
   it("formats #reset= fragment, enforces single-use race, revokes sessions, and verifies email", async () => {
+    const testApp = buildTestApp();
     const unverified = await seedUser("RaceReset", { isEmailVerified: false });
-    await request(app)
+    await request(testApp)
       .post("/api/v1/auth/forgot-password")
       .set("Origin", WEB_ORIGIN)
       .send({ email: unverified.user.email });
 
     const outboxDoc = await db!
-      .collection<VerificationEmailOutboxDocument>("verification_email_outbox")
+      .collection<VerificationEmailOutboxDocument>("outbox_events")
       .findOne({ recipient: unverified.user.email });
     expect(outboxDoc?.payload?.token).toBeDefined();
     const resetUrl = decryptSecret(outboxDoc!.payload!.token, ENCRYPTION_KEY);
@@ -205,17 +209,18 @@ describe("Forgot and reset password", () => {
   });
 
   it("enforces per-email cooldown and daily cap of 5", async () => {
+    const testApp = buildTestApp();
     const coolUser = await seedUser("CooldownReset");
-    await request(app)
+    await request(testApp)
       .post("/api/v1/auth/forgot-password")
       .set("Origin", WEB_ORIGIN)
       .send({ email: coolUser.user.email });
-    await request(app)
+    await request(testApp)
       .post("/api/v1/auth/forgot-password")
       .set("Origin", WEB_ORIGIN)
       .send({ email: coolUser.user.email });
     const coolOutboxCount = await db!
-      .collection<VerificationEmailOutboxDocument>("verification_email_outbox")
+      .collection<VerificationEmailOutboxDocument>("outbox_events")
       .countDocuments({ recipient: coolUser.user.email });
     expect(coolOutboxCount).toBe(1);
 
@@ -225,17 +230,18 @@ describe("Forgot and reset password", () => {
       { _id: capUser.user._id },
       { $set: { passwordResetDailyDate: today, passwordResetDailyCount: 5 } },
     );
-    await request(app)
+    await request(testApp)
       .post("/api/v1/auth/forgot-password")
       .set("Origin", WEB_ORIGIN)
       .send({ email: capUser.user.email });
     const capOutboxCount = await db!
-      .collection<VerificationEmailOutboxDocument>("verification_email_outbox")
+      .collection<VerificationEmailOutboxDocument>("outbox_events")
       .countDocuments({ recipient: capUser.user.email });
     expect(capOutboxCount).toBe(0);
   });
 
   it("invalidates reset tokens on change-password, confirm-email-change, and delete-account", async () => {
+    const testApp = buildTestApp();
     // 1. change-password
     const u1 = await seedUser("InvChangePw");
     const s1 = await seedSession(u1.user._id);
@@ -249,14 +255,14 @@ describe("Forgot and reset password", () => {
         },
       },
     );
-    const cpRes = await request(app)
+    const cpRes = await request(testApp)
       .post("/api/v1/auth/change-password")
       .set("Origin", WEB_ORIGIN)
       .set("Cookie", s1.cookie)
       .set("X-CSRF-Token", s1.csrfToken)
       .send({ currentPassword: u1.password, newPassword: "UpdatedPassword123!" });
     expect(cpRes.status).toBe(200);
-    const r1 = await request(app)
+    const r1 = await request(testApp)
       .post("/api/v1/auth/reset-password")
       .set("Origin", WEB_ORIGIN)
       .send({ token: t1, newPassword: "ResetAfterChange123!" });
@@ -319,13 +325,23 @@ describe("Forgot and reset password", () => {
   it("retries outbox delivery when mail transport fails", async () => {
     const now = new Date();
     const { encryptSecret } = await import("../src/auth/crypto.js");
+    const rawTok = createOpaqueToken();
+    const retryUser = await seedUser("RetryUser");
+    await db!.collection("verification_tokens").insertOne({
+      _id: new ObjectId(),
+      userId: retryUser.user._id,
+      tokenHash: hashToken(rawTok),
+      expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+      usedAt: null,
+      createdAt: now,
+    });
     await db!.collection<VerificationEmailOutboxDocument>("outbox_events").insertOne({
       _id: new ObjectId(),
       type: "verification_email",
-      recipient: `retry.${randomUUID()}@example.test`,
+      recipient: retryUser.user.email,
       name: "Retry User",
       payload: {
-        token: encryptSecret(createOpaqueToken(), ENCRYPTION_KEY),
+        token: encryptSecret(rawTok, ENCRYPTION_KEY),
       },
       status: "pending",
       attempts: 0,
