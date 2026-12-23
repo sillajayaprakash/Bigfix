@@ -7,6 +7,7 @@ import {
 } from "@bugtrack/contracts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import WorkspaceDashboard from "./workspace-dashboard";
+import { ResetPasswordPanel } from "./reset-password-panel";
 
 const API_ORIGIN =
   process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:4000";
@@ -411,6 +412,7 @@ export default function HomePage() {
                     : "Sign in"}
               </button>
             </form>
+            <ResetPasswordPanel apiBaseUrl={API_ORIGIN} />
             <p className="mode-switch">
               {mode === "register"
                 ? "Already registered?"
