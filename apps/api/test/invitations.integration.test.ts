@@ -131,6 +131,7 @@ describe("Phase 3b invitations and member management", () => {
     // Outsider gets 404
     const outsiderMembers = await request(app)
       .get(`/api/v1/workspaces/${workspaceId}/members`)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", outsider.cookie);
     expect(outsiderMembers.status).toBe(404);
 
@@ -163,6 +164,7 @@ describe("Phase 3b invitations and member management", () => {
     // Invitee sees it in Inbox and accepts
     const inboxRes = await request(app)
       .get("/api/v1/invitations/inbox")
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", invitee.cookie);
     expect(inboxRes.status).toBe(200);
     expect(inboxRes.body.data.items).toHaveLength(1);

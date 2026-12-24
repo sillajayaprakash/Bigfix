@@ -194,15 +194,22 @@ describe("Phase 4 issues", () => {
     const issueId = devCreate.body.data.issue.id as string;
 
     // VIEWER can read/list
-    const viewerList = await request(app).get(base).set("Cookie", viewer.cookie);
+    const viewerList = await request(app)
+      .get(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", viewer.cookie);
     expect(viewerList.status).toBe(200);
     expect(viewerList.body.data.items).toHaveLength(1);
 
     // Outsider gets 404 on list, detail, create, patch, archive
-    const outsiderList = await request(app).get(base).set("Cookie", outsider.cookie);
+    const outsiderList = await request(app)
+      .get(base)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", outsider.cookie);
     expect(outsiderList.status).toBe(404);
     const outsiderDetail = await request(app)
       .get(`${base}/${issueId}`)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", outsider.cookie);
     expect(outsiderDetail.status).toBe(404);
   });
@@ -273,6 +280,7 @@ describe("Phase 4 issues", () => {
     // Safe regex search
     const searchRes = await request(app)
       .get(`${base}?q=${encodeURIComponent("[test]")}`)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", admin.cookie);
     expect(searchRes.status).toBe(200);
     expect(searchRes.body.data.items).toHaveLength(1);
@@ -388,12 +396,14 @@ describe("Phase 4 issues", () => {
     const summaryUrl = `/api/v1/workspaces/${workspaceId}/summary`;
     const outsiderRes = await request(app)
       .get(summaryUrl)
+      .set("Origin", WEB_ORIGIN)
       .set("Cookie", outsider.cookie);
     expect(outsiderRes.status).toBe(404);
 
     for (const actor of [admin, pm, dev, viewer]) {
       const res = await request(app)
         .get(summaryUrl)
+        .set("Origin", WEB_ORIGIN)
         .set("Cookie", actor.cookie);
       expect(res.status).toBe(200);
       expect(res.body.data.activeIssueCount).toBe(1);
