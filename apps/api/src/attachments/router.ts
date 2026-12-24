@@ -340,14 +340,14 @@ export function createAttachmentRouter(
         }
 
         await new Promise<void>((resolve, reject) => {
-          const onAborted = () => {
-            if (request.file?.path) {
+          const onClose = () => {
+            if (!request.complete && request.file?.path) {
               void fsp.unlink(request.file.path).catch(() => {});
             }
           };
-          request.once("aborted", onAborted);
+          request.once("close", onClose);
           upload.single("file")(request, response, (err: unknown) => {
-            request.off("aborted", onAborted);
+            request.off("close", onClose);
             if (err) reject(err);
             else resolve();
           });

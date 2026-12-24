@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { createServer } from "node:http";
-import { createApp } from "./app.js";
+import { buildApp } from "./build-app.js";
 import {
   ensureAttachmentIndexes,
   ensureAuthIndexes,
@@ -61,57 +61,30 @@ async function startServer(): Promise<void> {
   const uploadDir = getDefaultUploadDir();
   await cleanupStaleTempFiles(uploadDir);
 
-  const authRouter = createAuthRouter(db, {
-    encryptionKey,
-    webOrigin,
-    emailDeliveryConfigured: Boolean(smtp.host),
-  });
   const stopEmailWorker = startVerificationEmailWorker(
     db,
     encryptionKey,
     webOrigin,
     smtp,
   );
-  const workspaceProjectRouter = createWorkspaceProjectRouter(db, webOrigin);
-  const issueRouter = createIssueRouter(db, webOrigin);
-  const app = createApp(authRouter, webOrigin, workspaceProjectRouter, issueRouter);
+  const smtpOpts = process.env.SMTP_HOST
+    ? {
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT ?? 1025),
+        secure: process.env.SMTP_SECURE === "true",
+        from: process.env.MAIL_FROM ?? "BugTrack <no-reply@localhost>",
+      }
+    : undefined;
+  const app = buildApp(db, {
+    encryptionKey,
+    webOrigin,
+    emailDeliveryConfigured: Boolean(smtp.host),
+    uploadDir,
+    ...(smtpOpts ? { smtp: smtpOpts } : {}),
+  });
   const httpServer = createServer(app);
   const realtime = createRealtimeHub(httpServer, db, webOrigin);
-  const invitationRouter = createInvitationRouter(db, {
-    webOrigin,
-    realtime,
-    ...(process.env.SMTP_HOST
-      ? {
-          smtp: {
-            host: process.env.SMTP_HOST,
-            port: Number(process.env.SMTP_PORT ?? 1025),
-            secure: process.env.SMTP_SECURE === "true",
-            from: process.env.MAIL_FROM ?? "BugTrack <no-reply@localhost>",
-          },
-        }
-      : {}),
-  });
-  const collaborationRouter = createCollaborationRouter(db, realtime);
-  const attachmentRouter = createAttachmentRouter(db, uploadDir);
-  const settingsRouter = createSettingsRouter(db, {
-    webOrigin,
-    encryptionKey,
-    realtime,
-    ...(process.env.SMTP_HOST
-      ? {
-          smtp: {
-            host: process.env.SMTP_HOST,
-            port: Number(process.env.SMTP_PORT ?? 1025),
-            secure: process.env.SMTP_SECURE === "true",
-            from: process.env.MAIL_FROM ?? "BugTrack <no-reply@localhost>",
-          },
-        }
-      : {}),
-  });
-  authRouter.use(settingsRouter);
-  app.use("/api/v1", invitationRouter);
-  app.use("/api/v1", collaborationRouter);
-  app.use("/api/v1", attachmentRouter);
+  void realtime;
   const server = httpServer.listen(port, "127.0.0.1", () => {
     console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
   });

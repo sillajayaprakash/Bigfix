@@ -56,15 +56,6 @@ describe("Phase 7 attachments", () => {
     await ensureWorkspaceProjectIndexes(db);
     await ensureIssueIndexes(db);
     await ensureAttachmentIndexes(db);
-    app = createApp(
-      undefined,
-      WEB_ORIGIN,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      createAttachmentRouter(db, TEST_UPLOAD_DIR),
-    );
   });
 
   afterAll(async () => {
