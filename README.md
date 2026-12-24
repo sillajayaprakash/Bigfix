@@ -72,12 +72,16 @@ corepack pnpm build
 
 ## Screenshots & Demo
 
-![Screenshot 1](docs/screenshots/Screenshot%202026-12-24%20224751.png)
+**Projects & Issue List**
+![Projects and Issue List](docs/screenshots/projects.png)
 
-![Screenshot 2](docs/screenshots/Screenshot%202026-12-24%20224759.png)
+**Kanban Board**
+![Kanban Board](docs/screenshots/kanban.png)
 
-![Screenshot 3](docs/screenshots/Screenshot%202026-12-24%20224806.png)
+**Dashboard**
+![Workspace Dashboard](docs/screenshots/dashboard.png)
 
-![Screenshot 4](docs/screenshots/Screenshot%202026-12-24%20224817.png)
+**Create Issue Form**
+![Create Issue Form](docs/screenshots/Screenshot%202026-12-24%20224817.png)
 
 - **[Placeholder: Add link to demo video]**
