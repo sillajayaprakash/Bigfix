@@ -18,7 +18,6 @@ import {
 } from "../src/auth/collections.js";
 import { createOpaqueToken, hashToken } from "../src/auth/crypto.js";
 import { SESSION_COOKIE } from "../src/auth/middleware.js";
-import { createInvitationRouter } from "../src/invitations/router.js";
 
 const WEB_ORIGIN = "http://127.0.0.1:3000";
 const TEST_URI =

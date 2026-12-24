@@ -9,17 +9,7 @@ import {
   ensureIssueIndexes,
   ensureWorkspaceProjectIndexes,
 } from "./auth/collections.js";
-import { createAuthRouter } from "./auth/router.js";
-import { createWorkspaceProjectRouter } from "./workspaces/router.js";
-import { createIssueRouter } from "./issues/router.js";
-import { createInvitationRouter } from "./invitations/router.js";
-import { createCollaborationRouter } from "./collaboration/router.js";
-import {
-  cleanupStaleTempFiles,
-  createAttachmentRouter,
-  getDefaultUploadDir,
-} from "./attachments/router.js";
-import { createSettingsRouter } from "./auth/settings-router.js";
+import { getDefaultUploadDir, cleanupStaleTempFiles } from "./attachments/router.js";
 import { createRealtimeHub } from "./realtime/socket.js";
 import {
   parseSmtpConfiguration,

@@ -10,7 +10,6 @@ import {
 } from "../src/auth/collections.js";
 import { decryptSecret, hashToken } from "../src/auth/crypto.js";
 import { dispatchVerificationEmailOnce } from "../src/auth/outbox.js";
-import { createAuthRouter } from "../src/auth/router.js";
 
 const WEB_ORIGIN = "http://127.0.0.1:3000";
 const ENCRYPTION_KEY = Buffer.alloc(32, 7);
