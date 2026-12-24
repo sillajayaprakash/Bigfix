@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import http from "node:http";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -413,6 +414,55 @@ describe("Phase 7 attachments", () => {
     const tmpFiles = await fsp.readdir(path.join(dir, "tmp"));
     expect(tmpFiles).toHaveLength(0);
     } finally {
+      await cleanup();
+    }
+  }, 30_000);
+
+  it("removes temp file when client aborts upload mid-stream", async () => {
+    const { testApp, dir, cleanup } = createTestUploadApp();
+    const server = http.createServer(testApp);
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", () => resolve()),
+    );
+    try {
+      const admin = await createActor("AbortAdmin");
+      const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(
+        admin,
+        [],
+      );
+      const addr = server.address() as { port: number };
+      const boundary = "----BugTrackAbortBoundary";
+      const partialBody =
+        `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="file"; filename="abort.png"\r\n` +
+        `Content-Type: image/png\r\n\r\n` +
+        `\x89PNG\r\n\x1a\n`;
+
+      await new Promise<void>((resolve) => {
+        const req = http.request({
+          hostname: "127.0.0.1",
+          port: addr.port,
+          path: `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/attachments`,
+          method: "POST",
+          headers: {
+            Origin: WEB_ORIGIN,
+            Cookie: admin.cookie,
+            "X-CSRF-Token": admin.csrfToken,
+            "Content-Type": `multipart/form-data; boundary=${boundary}`,
+            "Content-Length": String(Buffer.byteLength(partialBody) + 1024),
+          },
+        });
+        req.on("error", () => resolve());
+        req.on("close", () => resolve());
+        req.write(partialBody);
+        setTimeout(() => req.destroy(), 20);
+      });
+
+      await new Promise((r) => setTimeout(r, 50));
+      const tmpFiles = await fsp.readdir(path.join(dir, "tmp"));
+      expect(tmpFiles).toHaveLength(0);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
       await cleanup();
     }
   }, 30_000);
