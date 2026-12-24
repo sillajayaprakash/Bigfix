@@ -82,6 +82,9 @@ corepack pnpm build
 ![Workspace Dashboard](docs/screenshots/dashboard.png)
 
 **Create Issue Form**
-![Create Issue Form](docs/screenshots/Screenshot%202026-12-24%20224817.png)
+![Create Issue Form](docs/screenshots/create-issue.png)
+
+**Issue Detail**
+![Issue Detail](docs/screenshots/issue-detail.png)
 
 - **[Placeholder: Add link to demo video]**
