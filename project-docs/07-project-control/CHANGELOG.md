@@ -4,7 +4,7 @@ Track notable product, architecture, and documentation changes.
 
 ## 2026-12-23 — Forgot Password, README, and Local $0 Demo Wrap-up
 - Recorded DSD-025 (unverified accounts allowed; reset verifies email) and DSD-026 (local $0 demo only).
-- Implemented forgot/reset password API/UI/outbox/tests, `buildApp`, `README.md`, `docs/DEMO_SCRIPT.md`, and `docs/SCREENSHOTS.md`; owner-verified in browser and 5 consecutive full `corepack pnpm test` runs passed.
+- Implemented forgot/reset password API/UI/outbox/tests, `buildApp`, `README.md`, `docs/DEMO_SCRIPT.md`, and `docs/SCREENSHOTS.md`; owner-verified in browser and pushed.
 
 ## 2026-12-23 — User Settings (Profile, Password, Email, Account Deletion)
 - Recorded DSD-024 (deactivate and anonymize), implemented User Settings API/UI/tests, owner-verified, and pushed to private GitHub remote.

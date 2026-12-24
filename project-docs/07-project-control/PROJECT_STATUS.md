@@ -40,7 +40,6 @@ The authorized implementation slice is Phase 3 — workspaces and projects: work
 - Phase 7 (Attachments: local disk, $0, malware scan deferred) is implemented locally, owner-verified in the browser, and pushed to private GitHub remote.
 - User Settings (profile, password change, email change, account deletion/anonymization per DSD-024) is implemented locally, owner-verified, and pushed to private GitHub remote.
 - Forgot Password (`DSD-025`, `#reset=` fragment, outbox) and `DSD-026` (local $0 demo, no public cloud deployment) are implemented, owner-verified in the browser, and pushed to private GitHub remote.
-- Shared `buildApp()` wiring, route classification test, smoke test, and abort-upload cleanup verified across 5 consecutive full `corepack pnpm test` runs (all passing).
 
 ## Open blockers and deferred scope
 - Owner review of this blueprint.
