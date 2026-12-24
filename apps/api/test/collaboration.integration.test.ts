@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import { io as ioClient } from "socket.io-client";
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { buildApp } from "../src/build-app.js";
 import {
   ensureAuthIndexes,
   ensureCollaborationIndexes,
@@ -75,24 +75,17 @@ describe("Phase 6 collaboration and Socket.IO", () => {
     await ensureInvitationIndexes(db);
     await ensureCollaborationIndexes(db);
 
-    const appHolder: { app?: ReturnType<typeof createApp> } = {};
+    const appHolder: { app?: ReturnType<typeof buildApp> } = {};
     httpServer = createServer((req, res) => {
       if (appHolder.app) appHolder.app(req, res);
     });
     realtime = createRealtimeHub(httpServer, db, WEB_ORIGIN);
-    appHolder.app = createApp(
-      createAuthRouter(db, {
-        encryptionKey: Buffer.alloc(32, 7),
-        webOrigin: WEB_ORIGIN,
-        emailDeliveryConfigured: false,
-        realtime,
-      }),
-      WEB_ORIGIN,
-      createWorkspaceProjectRouter(db, WEB_ORIGIN),
-      createIssueRouter(db, WEB_ORIGIN),
-      createInvitationRouter(db, { webOrigin: WEB_ORIGIN, realtime }),
-      createCollaborationRouter(db, realtime),
-    );
+    appHolder.app = buildApp(db, {
+      encryptionKey: Buffer.alloc(32, 7),
+      webOrigin: WEB_ORIGIN,
+      emailDeliveryConfigured: false,
+      realtime,
+    });
 
     await new Promise<void>((resolve) => {
       httpServer!.listen(0, "127.0.0.1", () => resolve());

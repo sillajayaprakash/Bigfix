@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { buildApp } from "../src/build-app.js";
 import {
   ensureAuthIndexes,
   ensureInvitationIndexes,
@@ -35,7 +35,7 @@ interface Actor {
 describe("Phase 3b invitations and member management", () => {
   let client: MongoClient | undefined;
   let db: Db | undefined;
-  let app: ReturnType<typeof createApp>;
+  let app: ReturnType<typeof buildApp>;
 
   beforeAll(async () => {
     client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
@@ -45,13 +45,11 @@ describe("Phase 3b invitations and member management", () => {
     await ensureWorkspaceProjectIndexes(db);
     await ensureIssueIndexes(db);
     await ensureInvitationIndexes(db);
-    app = createApp(
-      undefined,
-      WEB_ORIGIN,
-      undefined,
-      undefined,
-      createInvitationRouter(db, { webOrigin: WEB_ORIGIN }),
-    );
+    app = buildApp(db, {
+      encryptionKey: Buffer.alloc(32, 7),
+      webOrigin: WEB_ORIGIN,
+      emailDeliveryConfigured: false,
+    });
   });
 
   afterAll(async () => {
@@ -335,21 +333,17 @@ describe("Phase 3b invitations and member management", () => {
   });
 
   it("saves invitation and returns emailSent: false when SMTP transport fails", async () => {
-    const failingApp = createApp(
-      undefined,
-      WEB_ORIGIN,
-      undefined,
-      undefined,
-      createInvitationRouter(db!, {
-        webOrigin: WEB_ORIGIN,
-        smtp: {
-          host: "127.0.0.1",
-          port: 1,
-          secure: false,
-          from: "BugTrack <no-reply@localhost>",
-        },
-      }),
-    );
+    const failingApp = buildApp(db!, {
+      encryptionKey: Buffer.alloc(32, 7),
+      webOrigin: WEB_ORIGIN,
+      emailDeliveryConfigured: true,
+      smtp: {
+        host: "127.0.0.1",
+        port: 1,
+        secure: false,
+        from: "BugTrack <no-reply@localhost>",
+      },
+    });
 
     const admin = await createActor("FailMailAdmin");
     const { workspaceId } = await seedWorkspace(admin);
