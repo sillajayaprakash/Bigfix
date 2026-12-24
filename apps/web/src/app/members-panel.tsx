@@ -8,6 +8,7 @@ import {
   type InvitableRole,
 } from "@bugtrack/contracts";
 import styles from "./workspace-dashboard.module.css";
+import ui from "./ui.module.css";
 
 interface MemberRecord {
   id: string;
@@ -321,9 +322,16 @@ export function MembersPanel({
         </div>
       )}
       {notice && (
-        <p className={styles.muted} style={{ marginBottom: "0.75rem" }}>
-          {notice}
-        </p>
+        <div className={ui.noticeSuccess} role="status" style={{ marginBottom: "0.75rem" }}>
+          <span>{notice}</span>
+          <button
+            type="button"
+            className={ui.dismissButton}
+            onClick={() => setNotice(null)}
+          >
+            Dismiss
+          </button>
+        </div>
       )}
 
       {inbox.length > 0 && (
@@ -379,15 +387,15 @@ export function MembersPanel({
               style={{
                 display: "flex",
                 flexWrap: "wrap",
-                gap: "0.5rem",
+                gap: "0.75rem",
                 marginBottom: "1rem",
                 alignItems: "flex-end",
               }}
             >
-              <label className={styles.fieldLabel} style={{ flex: "1 1 200px" }}>
-                Invite by email
+              <label className={ui.field} style={{ flex: "1 1 220px" }}>
+                <span className={ui.label}>Invite by email</span>
                 <input
-                  className={styles.input}
+                  className={ui.input}
                   type="email"
                   required
                   value={inviteEmail}
@@ -395,10 +403,10 @@ export function MembersPanel({
                   placeholder="teammate@example.com"
                 />
               </label>
-              <label className={styles.fieldLabel}>
-                Role
+              <label className={ui.field} style={{ flex: "0 1 180px" }}>
+                <span className={ui.label}>Role</span>
                 <select
-                  className={styles.input}
+                  className={ui.select}
                   value={inviteRole}
                   onChange={(e) =>
                     setInviteRole(e.target.value as InvitableRole)
@@ -413,10 +421,10 @@ export function MembersPanel({
               </label>
               <button
                 type="submit"
-                className={styles.primaryButton}
+                className={`${ui.button} ${ui.primaryButton}`}
                 disabled={busy}
               >
-                Send Invite
+                Send invite
               </button>
             </form>
           )}

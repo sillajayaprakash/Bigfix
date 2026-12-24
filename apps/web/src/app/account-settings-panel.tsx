@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import styles from "./workspace-dashboard.module.css";
+import ui from "./ui.module.css";
 
 interface AccountSettingsPanelProps {
   apiBaseUrl: string;
@@ -152,94 +153,175 @@ export function AccountSettingsPanel({
           {error}
         </div>
       )}
-      {notice && <p className={styles.muted}>{notice}</p>}
-
-      <form onSubmit={handleProfile} style={{ display: "grid", gap: "0.5rem", marginBottom: "1rem" }}>
-        <label className={styles.fieldLabel}>
-          Display Name
-          <input
-            className={styles.input}
-            type="text"
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <div>
-          <button type="submit" className={styles.primaryButton} disabled={busy}>
-            Save Profile
+      {notice && (
+        <div className={ui.noticeSuccess} role="status" style={{ marginBottom: "0.75rem" }}>
+          <span>{notice}</span>
+          <button
+            type="button"
+            className={ui.dismissButton}
+            onClick={() => setNotice(null)}
+          >
+            Dismiss
           </button>
         </div>
-      </form>
+      )}
 
-      <form onSubmit={handlePassword} style={{ display: "grid", gap: "0.5rem", marginBottom: "1rem" }}>
-        <h4 style={{ margin: 0 }}>Change Password</h4>
-        <input
-          className={styles.input}
-          type="password"
-          required
-          placeholder="Current password"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-        />
-        <input
-          className={styles.input}
-          type="password"
-          required
-          minLength={12}
-          placeholder="New password (min 12 chars)"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-        />
-        <div>
-          <button type="submit" className={styles.primaryButton} disabled={busy}>
-            Change Password
-          </button>
-        </div>
-      </form>
+      <div style={{ display: "grid", gap: "1rem" }}>
+        <form
+          onSubmit={handleProfile}
+          style={{
+            display: "grid",
+            gap: "0.75rem",
+            padding: "1rem",
+            borderRadius: "10px",
+            border: "1px solid rgba(148, 163, 184, 0.18)",
+            background: "rgba(15, 23, 42, 0.45)",
+          }}
+        >
+          <h4 style={{ margin: 0 }}>Profile</h4>
+          <label className={ui.field}>
+            <span className={ui.label}>Display name</span>
+            <input
+              className={ui.input}
+              type="text"
+              required
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              className={`${ui.button} ${ui.primaryButton}`}
+              disabled={busy}
+            >
+              Save Profile
+            </button>
+          </div>
+        </form>
 
-      <form onSubmit={handleEmail} style={{ display: "grid", gap: "0.5rem", marginBottom: "1rem" }}>
-        <h4 style={{ margin: 0 }}>Change Email</h4>
-        <input
-          className={styles.input}
-          type="email"
-          required
-          placeholder="New email address"
-          value={newEmail}
-          onChange={(e) => setNewEmail(e.target.value)}
-        />
-        <input
-          className={styles.input}
-          type="password"
-          required
-          placeholder="Current password"
-          value={emailPassword}
-          onChange={(e) => setEmailPassword(e.target.value)}
-        />
-        <div>
-          <button type="submit" className={styles.secondaryButton} disabled={busy}>
-            Send Confirmation
-          </button>
-        </div>
-      </form>
+        <form
+          onSubmit={handlePassword}
+          style={{
+            display: "grid",
+            gap: "0.75rem",
+            padding: "1rem",
+            borderRadius: "10px",
+            border: "1px solid rgba(148, 163, 184, 0.18)",
+            background: "rgba(15, 23, 42, 0.45)",
+          }}
+        >
+          <h4 style={{ margin: 0 }}>Change Password</h4>
+          <label className={ui.field}>
+            <span className={ui.label}>Current password</span>
+            <input
+              className={ui.input}
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+          </label>
+          <label className={ui.field}>
+            <span className={ui.label}>New password (min 12 characters)</span>
+            <input
+              className={ui.input}
+              type="password"
+              required
+              minLength={12}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              className={`${ui.button} ${ui.primaryButton}`}
+              disabled={busy}
+            >
+              Change Password
+            </button>
+          </div>
+        </form>
 
-      <form onSubmit={handleDelete} style={{ display: "grid", gap: "0.5rem" }}>
-        <h4 style={{ margin: 0 }}>Deactivate & Anonymize Account</h4>
-        <input
-          className={styles.input}
-          type="password"
-          required
-          placeholder="Current password to confirm"
-          value={deletePassword}
-          onChange={(e) => setDeletePassword(e.target.value)}
-        />
-        <div>
-          <button type="submit" className={styles.secondaryButton} disabled={busy}>
-            Delete Account
-          </button>
-        </div>
-      </form>
+        <form
+          onSubmit={handleEmail}
+          style={{
+            display: "grid",
+            gap: "0.75rem",
+            padding: "1rem",
+            borderRadius: "10px",
+            border: "1px solid rgba(148, 163, 184, 0.18)",
+            background: "rgba(15, 23, 42, 0.45)",
+          }}
+        >
+          <h4 style={{ margin: 0 }}>Change Email</h4>
+          <label className={ui.field}>
+            <span className={ui.label}>New email address</span>
+            <input
+              className={ui.input}
+              type="email"
+              required
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+            />
+          </label>
+          <label className={ui.field}>
+            <span className={ui.label}>Current password</span>
+            <input
+              className={ui.input}
+              type="password"
+              required
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              className={`${ui.button} ${ui.secondaryButton}`}
+              disabled={busy}
+            >
+              Send Confirmation
+            </button>
+          </div>
+        </form>
+
+        <form
+          onSubmit={handleDelete}
+          style={{
+            display: "grid",
+            gap: "0.75rem",
+            padding: "1rem",
+            borderRadius: "10px",
+            border: "1px solid rgba(239, 68, 68, 0.3)",
+            background: "rgba(127, 29, 29, 0.12)",
+          }}
+        >
+          <h4 style={{ margin: 0 }}>Deactivate &amp; Anonymize Account</h4>
+          <label className={ui.field}>
+            <span className={ui.label}>Current password</span>
+            <input
+              className={ui.input}
+              type="password"
+              required
+              placeholder="Current password to confirm"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              className={`${ui.button} ${ui.dangerButton}`}
+              disabled={busy}
+            >
+              Delete Account
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
   );
 }

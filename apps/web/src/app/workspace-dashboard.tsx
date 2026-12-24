@@ -12,6 +12,7 @@ import { AccountSettingsPanel } from "./account-settings-panel";
 import { MembersPanel } from "./members-panel";
 import { NotificationsBell } from "./notifications-bell";
 import styles from "./workspace-dashboard.module.css";
+import ui from "./ui.module.css";
 
 const API_ORIGIN =
   process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:4000";
@@ -261,6 +262,9 @@ export default function WorkspaceDashboard({
   const [projectPage, setProjectPage] = useState(1);
   const [projectPageCount, setProjectPageCount] = useState(0);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [activeSection, setActiveSection] = useState<
+    "projects" | "members" | "invitations" | "settings"
+  >("projects");
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
   const [isLoadingProject, setIsLoadingProject] = useState(false);
@@ -668,6 +672,45 @@ export default function WorkspaceDashboard({
             </div>
           )}
         </div>
+        <nav className={styles.navSection} aria-label="Workspace sections">
+          <button
+            className={`${styles.navItem} ${
+              activeSection === "projects" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("projects")}
+          >
+            Projects
+          </button>
+          <button
+            className={`${styles.navItem} ${
+              activeSection === "members" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("members")}
+          >
+            Members
+          </button>
+          <button
+            className={`${styles.navItem} ${
+              activeSection === "invitations" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("invitations")}
+          >
+            Invitations
+          </button>
+          <button
+            className={`${styles.navItem} ${
+              activeSection === "settings" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("settings")}
+          >
+            Account settings
+          </button>
+        </nav>
+
         <div className={styles.sidebarFooter}>
           <div className={styles.userIdentity}>
             <span className={styles.avatar} aria-hidden="true">
@@ -714,9 +757,16 @@ export default function WorkspaceDashboard({
             </p>
           )}
           {notice && (
-            <p className={styles.noticeBanner} role="status">
-              {notice}
-            </p>
+            <div className={ui.noticeSuccess} role="status">
+              <span>{notice}</span>
+              <button
+                type="button"
+                className={ui.dismissButton}
+                onClick={() => setNotice("")}
+              >
+                Dismiss
+              </button>
+            </div>
           )}
 
           {showWorkspaceForm && (
@@ -772,7 +822,8 @@ export default function WorkspaceDashboard({
             </section>
           )}
 
-          {!isLoadingWorkspaces &&
+          {activeSection === "projects" &&
+            !isLoadingWorkspaces &&
             workspaces.length === 0 &&
             !showWorkspaceForm && (
               <section className={styles.emptyState}>
@@ -801,7 +852,51 @@ export default function WorkspaceDashboard({
             </p>
           )}
 
-          {workspace && !isLoadingWorkspace && (
+          {activeSection === "invitations" && (
+            <MembersPanel
+              apiBaseUrl={API_ORIGIN}
+              csrfToken={csrfToken}
+              workspaceId={workspace?.id ?? null}
+              currentUserId={user.id}
+              isAdmin={workspace ? workspace.role === "ADMIN" : false}
+              onMembershipChanged={() => window.location.reload()}
+            />
+          )}
+
+          {activeSection === "members" &&
+            (workspace ? (
+              <MembersPanel
+                apiBaseUrl={API_ORIGIN}
+                csrfToken={csrfToken}
+                workspaceId={workspace.id}
+                currentUserId={user.id}
+                isAdmin={workspace.role === "ADMIN"}
+                onMembershipChanged={() => window.location.reload()}
+              />
+            ) : (
+              !isLoadingWorkspaces &&
+              !isLoadingWorkspace && (
+                <section className={ui.emptyState}>
+                  <p style={{ margin: 0 }}>
+                    No workspace selected. Create a workspace or accept an
+                    invitation to view members.
+                  </p>
+                </section>
+              )
+            ))}
+
+          {activeSection === "settings" && (
+            <AccountSettingsPanel
+              apiBaseUrl={API_ORIGIN}
+              csrfToken={csrfToken}
+              currentName={user.name}
+              currentEmail={user.email}
+              onUpdated={() => window.location.reload()}
+              onDeleted={onLogout}
+            />
+          )}
+
+          {activeSection === "projects" && workspace && !isLoadingWorkspace && (
             <>
               {selectedProject ? (
                 <section className={styles.projectDetail}>
@@ -831,47 +926,24 @@ export default function WorkspaceDashboard({
                     </span>
                   </div>
                   <div className={styles.detailCard}>
-                    <h3>About this project</h3>
                     <p className={styles.description}>
-                      {selectedProject.description || "No description yet."}
+                      Key: <strong>{selectedProject.key}</strong> · Created{" "}
+                      {new Date(selectedProject.createdAt).toLocaleDateString()}
+                      {selectedProject.description
+                        ? ` · ${selectedProject.description}`
+                        : ""}
                     </p>
-                    <dl className={styles.detailList}>
-                      <div>
-                        <dt>Project key</dt>
-                        <dd>{selectedProject.key}</dd>
-                      </div>
-                      <div>
-                        <dt>Created</dt>
-                        <dd>
-                          {new Date(selectedProject.createdAt).toLocaleDateString()}
-                        </dd>
-                      </div>
-                    </dl>
-                    <IssuesPanel
-                      apiBaseUrl={API_ORIGIN}
-                      csrfToken={csrfToken}
-                      workspaceId={selectedProject.workspaceId}
-                      projectId={selectedProject.id}
-                      projectKey={selectedProject.key}
-                      projectStatus={selectedProject.status}
-                      canWrite={workspace ? workspace.role !== "VIEWER" : false}
-                    />
-                    <MembersPanel
-                      apiBaseUrl={API_ORIGIN}
-                      csrfToken={csrfToken}
-                      workspaceId={selectedProject.workspaceId}
-                      currentUserId={user.id}
-                      isAdmin={workspace ? workspace.role === "ADMIN" : false}
-                      onMembershipChanged={() => window.location.reload()}
-                    />
-                    <AccountSettingsPanel
-                      apiBaseUrl={API_ORIGIN}
-                      csrfToken={csrfToken}
-                      currentName={user.name}
-                      currentEmail={user.email}
-                      onUpdated={() => window.location.reload()}
-                      onDeleted={onLogout}
-                    />
+                    {activeSection === "projects" && (
+                      <IssuesPanel
+                        apiBaseUrl={API_ORIGIN}
+                        csrfToken={csrfToken}
+                        workspaceId={selectedProject.workspaceId}
+                        projectId={selectedProject.id}
+                        projectKey={selectedProject.key}
+                        projectStatus={selectedProject.status}
+                        canWrite={workspace ? workspace.role !== "VIEWER" : false}
+                      />
+                    )}
                     {canManage && selectedProject.status === "ACTIVE" && (
                       <div className={styles.detailActions}>
                         <button

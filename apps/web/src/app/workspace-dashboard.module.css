@@ -124,6 +124,29 @@
   font-size: 0.85rem;
 }
 
+.navSection {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.navItem {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.navItemActive {
+  border-color: var(--accent, #6366f1);
+  background: rgba(99, 102, 241, 0.14);
+  font-weight: 600;
+}
+
 .sidebarFooter {
   display: grid;
   gap: 0.9rem;
@@ -651,7 +674,30 @@
     padding: 0.4rem 0.55rem;
   }
 
-  .sidebarFooter {
+  .navSection {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.navItem {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.navItemActive {
+  border-color: var(--accent, #6366f1);
+  background: rgba(99, 102, 241, 0.14);
+  font-weight: 600;
+}
+
+.sidebarFooter {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     margin-top: 0.6rem;

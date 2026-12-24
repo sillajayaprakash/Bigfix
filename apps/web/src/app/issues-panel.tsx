@@ -16,6 +16,7 @@ import {
 import { AttachmentsPanel } from "./attachments-panel";
 import { CommentsPanel } from "./comments-panel";
 import styles from "./workspace-dashboard.module.css";
+import ui from "./ui.module.css";
 
 interface IssueRecord {
   id: string;
@@ -807,7 +808,18 @@ export function IssuesPanel({
       {viewMode === "list" && (loading ? (
         <p className={styles.muted}>Loading issues...</p>
       ) : issues.length === 0 ? (
-        <p className={styles.muted}>No issues found.</p>
+        <div className={ui.emptyState}>
+          <p style={{ margin: 0 }}>No issues yet</p>
+          {canWrite && projectStatus === "ACTIVE" && (
+            <button
+              type="button"
+              className={`${ui.button} ${ui.primaryButton}`}
+              onClick={() => setShowCreate(true)}
+            >
+              New issue
+            </button>
+          )}
+        </div>
       ) : (
         <div style={{ display: "grid", gap: "0.5rem" }}>
           {issues.map((item) => (
