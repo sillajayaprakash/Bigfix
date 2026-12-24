@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MongoClient, ObjectId } from "mongodb";
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { buildApp } from "../src/build-app.js";
 import {
   ensureAuthIndexes,
   type VerificationEmailOutboxDocument,
@@ -22,21 +22,18 @@ const TEST_DATABASE = `bugtrack_auth_test_${randomUUID().replace(/-/g, "")}`;
 describe("Phase 1 authentication", () => {
   let client: MongoClient | undefined;
   let db: ReturnType<MongoClient["db"]> | undefined;
-  let app: ReturnType<typeof createApp>;
+  let app: ReturnType<typeof buildApp>;
 
   beforeAll(async () => {
     client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
     await client.connect();
     db = client.db(TEST_DATABASE);
     await ensureAuthIndexes(db);
-    app = createApp(
-      createAuthRouter(db, {
-        encryptionKey: ENCRYPTION_KEY,
-        webOrigin: WEB_ORIGIN,
-        emailDeliveryConfigured: false,
-      }),
-      WEB_ORIGIN,
-    );
+    app = buildApp(db, {
+      encryptionKey: ENCRYPTION_KEY,
+      webOrigin: WEB_ORIGIN,
+      emailDeliveryConfigured: false,
+    });
   });
 
   afterAll(async () => {

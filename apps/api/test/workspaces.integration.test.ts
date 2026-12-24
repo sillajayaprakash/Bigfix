@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { buildApp } from "../src/build-app.js";
 import {
   ensureAuthIndexes,
   ensureWorkspaceProjectIndexes,
@@ -32,7 +32,7 @@ interface Actor {
 describe("workspaces and projects", () => {
   let client: MongoClient | undefined;
   let db: Db | undefined;
-  let app: ReturnType<typeof createApp>;
+  let app: ReturnType<typeof buildApp>;
 
   beforeAll(async () => {
     client = new MongoClient(TEST_URI, { serverSelectionTimeoutMS: 5_000 });
@@ -40,11 +40,11 @@ describe("workspaces and projects", () => {
     db = client.db(TEST_DATABASE);
     await ensureAuthIndexes(db);
     await ensureWorkspaceProjectIndexes(db);
-    app = createApp(
-      undefined,
-      WEB_ORIGIN,
-      createWorkspaceProjectRouter(db, WEB_ORIGIN),
-    );
+    app = buildApp(db, {
+      encryptionKey: Buffer.alloc(32, 7),
+      webOrigin: WEB_ORIGIN,
+      emailDeliveryConfigured: false,
+    });
   });
 
   afterAll(async () => {
