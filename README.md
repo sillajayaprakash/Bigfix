@@ -70,7 +70,7 @@ corepack pnpm build
 - **Cloud hosting:** Deferred; BugTrack is configured for local `$0` execution (`127.0.0.1`).
 - **Malware scanning:** Deferred for uploaded attachments; files are validated by magic bytes / UTF-8 checks and served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
 
-## Screenshots & Demo
+## Screenshots
 
 **Projects & Issue List**
 ![Projects and Issue List](docs/screenshots/projects.png)
@@ -83,8 +83,3 @@ corepack pnpm build
 
 **Create Issue Form**
 ![Create Issue Form](docs/screenshots/create-issue.png)
-
-**Issue Detail**
-![Issue Detail](docs/screenshots/issue-detail.png)
-
-- **[Placeholder: Add link to demo video]**
