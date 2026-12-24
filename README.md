@@ -1,53 +1,79 @@
 # BugTrack
 
-A full-stack, multi-user bug and issue tracking application built with TypeScript, Next.js, Express, MongoDB, and Socket.IO—configured to run 100% locally at **$0**.
+[![CI](https://github.com/sillajayaprakash/Bigfix/actions/workflows/ci.yml/badge.svg)](https://github.com/sillajayaprakash/Bigfix/actions/workflows/ci.yml)
 
-## Features by Phase
-- **Phase 1 — Authentication:** Registration, Mailpit email verification, login/logout, opaque server-managed sessions (`__Host-bugtrack.sid`), CSRF/Origin checks, and encrypted email outbox.
-- **Phase 3 & 3b — Workspaces, Projects & Invitations:** Workspace creation/settings, role-based access (`ADMIN`, `PROJECT_MANAGER`, `DEVELOPER`, `VIEWER`), project CRUD/archive, Mailpit email invitations, Inbox accept/decline, member role management, and atomic last-`ADMIN` protection.
-- **Phase 4 — Issues:** Atomic `PROJECT_KEY-N` issue key allocation in MongoDB transactions, CRUD/archive, workflow statuses (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`), manual `category` selection (DSD-006), integer `version` optimistic locking, search/filter/pagination, and activity history.
-- **Phase 5 — Core UI:** Responsive dark-mode workspace dashboard, real MongoDB aggregation summary, and 4-column Kanban board with keyboard-accessible move controls.
-- **Phase 6 — Collaboration:** Issue comments (plain text, soft delete, member-only `@mentions`), workspace notifications, Notification Bell, and single-process Socket.IO realtime updates (with disconnect on logout, expiry, and member removal).
-- **Phase 7 — Attachments:** Local-disk file uploads (outside the repo), magic-byte + UTF-8 validation, extension matching, atomic workspace/issue quotas, and hardened `fetch`-and-Blob downloads (malware scanning deferred).
-- **User Settings & Forgot Password:** Profile rename, password change (session rotation + revocation), email change (24h single-use token), account deactivation/anonymization (`DSD-024`), and forgot-password reset via `#reset=<token>` fragment.
+BugTrack is a local-first, multi-workspace issue tracker with role-based access control, real-time collaboration, and strict workspace isolation.
 
-## Tech Stack & Architecture
-- **Monorepo:** `pnpm` workspaces (`apps/web`, `apps/api`, `packages/contracts`)
-- **Frontend:** Next.js 16, React, TypeScript
-- **Backend:** Express 5, TypeScript, Zod, Argon2id, Multer 2.5.0, Nodemailer, Socket.IO 4.8.4
-- **Database:** MongoDB 9.0.9 (isolated local single-node replica set `rs0` on `127.0.0.1:27018`)
-- **Local Email:** Mailpit (`127.0.0.1:1025` SMTP, `http://127.0.0.1:8025` UI)
+## Features
 
-## Security Design
-- Opaque server-side sessions (`__Host-bugtrack.sid`, `HttpOnly`, `SameSite=Lax`, `Secure`), `X-CSRF-Token` validation, and strict `Origin` checks.
-- Cross-workspace `404` concealment for non-members on all workspace, project, issue, comment, notification, and attachment routes.
-- Rate limiting per user/IP (`express-rate-limit` with `ipKeyGenerator`).
-- Plain-text rendering (no `dangerouslySetInnerHTML`), escaped regex search, and `Referrer-Policy: no-referrer` on reset pages.
+- **Authentication & Account Security**
+  - Email/password registration and sign-in with Argon2 password hashing
+  - Email verification and forgot/reset password flows via local Mailpit (URL fragment `#reset=` delivery, encrypted email outbox)
+  - Cookie-based sessions (`__Host-bugtrack.sid`) with CSRF protection and Origin validation
+  - Account settings: profile update, password change (with session rotation & other-session revocation), email change confirmation, and account deactivation/anonymization
+- **Workspaces, Projects & Members**
+  - Multi-workspace support with `ADMIN`, `PROJECT_MANAGER`, `DEVELOPER`, and `VIEWER` roles
+  - Workspace invitations via Mailpit, inbox accept/decline, role management, member removal/leave, and atomic last-ADMIN protection
+  - Project creation, editing, archiving, and compact project details
+- **Issues & Views**
+  - Atomic issue key allocation (e.g. `WEB-1`), optimistic concurrency (`version` counter), manual category selection, and activity history
+  - List view, keyboard-accessible Kanban board, and workspace Dashboard summary counts
+- **Real-Time Collaboration**
+  - Issue comments with member mentions, soft delete, and per-user rate limiting
+  - Notification bell with unread count and real-time updates over Socket.IO
+- **File Attachments**
+  - Local-disk storage outside the repository with magic-byte / UTF-8 validation, atomic workspace & issue quota reservation, and safe download headers
 
-## Test Strategy
-- Integration tests (`vitest` + `supertest` + `socket.io-client`) run against unique `bugtrack_*_test_<uuid>` databases on `127.0.0.1:27018` and unique temp upload folders inside `os.tmpdir()`, dropping only their own test data.
+## Tech Stack
 
-## Windows Setup & Run Steps
-1. **Prerequisites:** Node.js 24 LTS, `corepack enable`, MongoDB 9.x, and Mailpit.
-2. **Install dependencies:**
-   ```powershell
+- **Frontend:** Next.js 16, React 19, TypeScript, CSS Modules
+- **Backend:** Express, TypeScript, MongoDB 8.0 (replica set for multi-document transactions), Socket.IO 4.8.4, Multer 2.5.0
+- **Shared Contracts:** `@bugtrack/contracts` (`zod` schemas & shared types)
+- **Testing:** Vitest, React Testing Library (`jsdom`), Supertest
+- **Local Email:** Mailpit (SMTP on `127.0.0.1:1025`, UI on `http://127.0.0.1:8025`)
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
    corepack pnpm install
    ```
-3. **Configure environment:** Copy `apps/api/.env.example` to `apps/api/.env` and set a random 32-byte base64 `AUTH_TOKEN_ENCRYPTION_KEY`.
-4. **Start local services:**
-   ```powershell
+
+2. **Start local MongoDB (port 27018) and Mailpit:**
+   ```bash
    corepack pnpm db:start
    corepack pnpm mailpit:start
    ```
-5. **Run tests, typecheck, lint, and build:**
-   ```powershell
-   corepack pnpm test
-   corepack pnpm typecheck
-   corepack pnpm lint
-   corepack pnpm build
-   ```
-6. **Start the app:**
-   ```powershell
+
+3. **Run the web app and API in development:**
+   ```bash
    corepack pnpm dev
    ```
-   Open `http://127.0.0.1:3000` (Web) and `http://127.0.0.1:8025` (Mailpit).
+   - Web app: `http://127.0.0.1:3000`
+   - API: `http://127.0.0.1:4000`
+   - Mailpit inbox: `http://127.0.0.1:8025`
+
+## Running Tests & Checks
+
+Ensure local MongoDB (`corepack pnpm db:start`) is running for the API integration tests:
+
+```bash
+corepack pnpm typecheck
+corepack pnpm lint
+corepack pnpm test
+corepack pnpm build
+```
+
+## Deferred Features
+
+- **AI categorization:** Deferred; manual category selection is required when creating/editing issues.
+- **Cloud hosting:** Deferred; BugTrack is configured for local `$0` execution (`127.0.0.1`).
+- **Malware scanning:** Deferred for uploaded attachments; files are validated by magic bytes / UTF-8 checks and served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+
+## Screenshots & Demo
+
+- **Projects:** `docs/screenshots/projects.png` *(missing — add screenshot)*
+- **Issue Detail:** `docs/screenshots/issue-detail.png` *(missing — add screenshot)*
+- **Kanban Board:** `docs/screenshots/kanban.png` *(missing — add screenshot)*
+- **Dashboard:** `docs/screenshots/dashboard.png` *(missing — add screenshot)*
+- **[Placeholder: Add link to demo video]**
