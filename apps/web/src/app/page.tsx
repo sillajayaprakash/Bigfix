@@ -127,6 +127,32 @@ function getCsrfToken(data: unknown): string {
 }
 
 export default function HomePage() {
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [showForgot, setShowForgot] = useState(false);
+  const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const readHash = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith("#reset=")) {
+        const token = hash.slice("#reset=".length).trim();
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+        if (token) {
+          setResetToken(token);
+          setResetSuccessMessage(null);
+        }
+      }
+    };
+    readHash();
+    window.addEventListener("hashchange", readHash);
+    return () => window.removeEventListener("hashchange", readHash);
+  }, []);
   const [mode, setMode] = useState<"register" | "login">("register");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -311,12 +337,37 @@ export default function HomePage() {
         <h1 id="page-title">
           {user
             ? "You’re signed in"
-            : mode === "register"
-              ? "Create your account"
-              : "Welcome back"}
+            : resetToken
+              ? "Reset your password"
+              : mode === "register"
+                ? "Create your account"
+                : "Welcome back"}
         </h1>
 
-        {user ? (
+        {resetToken ? (
+          <ResetPasswordPanel
+            apiBaseUrl={API_ORIGIN}
+            resetToken={resetToken}
+            showForgot={false}
+            onToggleForgot={() => {}}
+            onBackToSignIn={() => {
+              setResetToken(null);
+              setShowForgot(false);
+              setMode("login");
+            }}
+            onRequestNewLink={() => {
+              setResetToken(null);
+              setShowForgot(true);
+              setMode("login");
+            }}
+            onResetSuccess={(msg) => {
+              setResetToken(null);
+              setShowForgot(false);
+              setMode("login");
+              setResetSuccessMessage(msg);
+            }}
+          />
+        ) : user ? (
           <div className="signed-in-panel">
             <p>
               Signed in as <strong>{user.name}</strong> ({user.email}).
@@ -336,6 +387,11 @@ export default function HomePage() {
           </div>
         ) : (
           <>
+            {resetSuccessMessage && (
+              <p role="status" className="muted-copy">
+                {resetSuccessMessage}
+              </p>
+            )}
             <p className="intro-copy">
               {mode === "register"
                 ? "Create an account to get started with BugTrack."
@@ -412,7 +468,30 @@ export default function HomePage() {
                     : "Sign in"}
               </button>
             </form>
-            <ResetPasswordPanel apiBaseUrl={API_ORIGIN} />
+            {mode === "login" && (
+              <ResetPasswordPanel
+                apiBaseUrl={API_ORIGIN}
+                resetToken={null}
+                showForgot={showForgot}
+                onToggleForgot={() => setShowForgot((prev) => !prev)}
+                onBackToSignIn={() => {
+                  setResetToken(null);
+                  setShowForgot(false);
+                  setMode("login");
+                }}
+                onRequestNewLink={() => {
+                  setResetToken(null);
+                  setShowForgot(true);
+                  setMode("login");
+                }}
+                onResetSuccess={(msg) => {
+                  setResetToken(null);
+                  setShowForgot(false);
+                  setMode("login");
+                  setResetSuccessMessage(msg);
+                }}
+              />
+            )}
             <p className="mode-switch">
               {mode === "register"
                 ? "Already registered?"
@@ -420,6 +499,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => {
+                  setResetToken(null);
                   setMode(mode === "register" ? "login" : "register");
                   setErrorMessage("");
                   setNotice("");

@@ -1,35 +1,34 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import styles from "./workspace-dashboard.module.css";
 
 interface ResetPasswordPanelProps {
   apiBaseUrl: string;
+  resetToken: string | null;
+  showForgot: boolean;
+  onToggleForgot: () => void;
+  onBackToSignIn: () => void;
+  onRequestNewLink: () => void;
+  onResetSuccess: (message: string) => void;
 }
 
-export function ResetPasswordPanel({ apiBaseUrl }: ResetPasswordPanelProps) {
-  const [showForgot, setShowForgot] = useState(false);
+export function ResetPasswordPanel({
+  apiBaseUrl,
+  resetToken,
+  showForgot,
+  onToggleForgot,
+  onBackToSignIn,
+  onRequestNewLink,
+  onResetSuccess,
+}: ResetPasswordPanelProps) {
   const [email, setEmail] = useState("");
-  const [resetToken, setResetToken] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (hash.startsWith("#reset=")) {
-      const token = hash.slice("#reset=".length).trim();
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search,
-      );
-      if (token) {
-        setResetToken(token);
-      }
-    }
-  }, []);
 
   async function handleForgot(event: FormEvent) {
     event.preventDefault();
@@ -57,6 +56,10 @@ export function ResetPasswordPanel({ apiBaseUrl }: ResetPasswordPanelProps) {
   async function handleReset(event: FormEvent) {
     event.preventDefault();
     if (!resetToken) return;
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -71,9 +74,9 @@ export function ResetPasswordPanel({ apiBaseUrl }: ResetPasswordPanelProps) {
         setError(body.message || "Failed to reset password.");
         return;
       }
-      setResetToken(null);
       setNewPassword("");
-      setMessage("Password reset succeeded. You can now sign in.");
+      setConfirmPassword("");
+      onResetSuccess("Password reset succeeded. You can now sign in.");
     } finally {
       setBusy(false);
     }
@@ -102,53 +105,109 @@ export function ResetPasswordPanel({ apiBaseUrl }: ResetPasswordPanelProps) {
       )}
 
       {resetToken ? (
-        <form onSubmit={handleReset} style={{ display: "grid", gap: "0.5rem" }}>
-          <h4 style={{ margin: 0 }}>Set New Password</h4>
-          <input
-            className={styles.input}
-            type="password"
-            required
-            minLength={12}
-            placeholder="New password (min 12 chars)"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-          />
-          <button type="submit" className={styles.primaryButton} disabled={busy}>
-            Reset Password
-          </button>
-        </form>
+        <>
+          <p className="intro-copy">
+            Choose a new password with at least 12 characters.
+          </p>
+          <form className="auth-form" onSubmit={handleReset}>
+            <label>
+              New password
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={12}
+                maxLength={128}
+                placeholder="New password (min 12 chars)"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </label>
+            <label>
+              Confirm new password
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={12}
+                maxLength={128}
+                placeholder="Re-enter new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              style={{ alignSelf: "flex-start" }}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? "Hide password" : "Show password"}
+            </button>
+            <button type="submit" className="primary-button" disabled={busy}>
+              {busy ? "Please wait…" : "Reset password"}
+            </button>
+          </form>
+          <p className="mode-switch">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setNewPassword("");
+                setConfirmPassword("");
+                onBackToSignIn();
+              }}
+            >
+              Back to sign in
+            </button>
+            {error && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    onRequestNewLink();
+                  }}
+                >
+                  Request a new reset link
+                </button>
+              </>
+            )}
+          </p>
+        </>
       ) : (
         <>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => {
-              setError(null);
-              setMessage(null);
-              setShowForgot((prev) => !prev);
-            }}
-          >
-            {showForgot ? "Hide Forgot Password" : "Forgot password?"}
-          </button>
+          <p className="mode-switch" style={{ marginTop: "0.75rem" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setMessage(null);
+                onToggleForgot();
+              }}
+            >
+              {showForgot ? "Hide forgot password" : "Forgot password?"}
+            </button>
+          </p>
           {showForgot && (
             <form
+              className="auth-form"
               onSubmit={handleForgot}
-              style={{ display: "grid", gap: "0.5rem", marginTop: "0.5rem" }}
+              style={{ marginTop: "0.75rem" }}
             >
-              <input
-                className={styles.input}
-                type="email"
-                required
-                placeholder="Your account email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <button
-                type="submit"
-                className={styles.primaryButton}
-                disabled={busy}
-              >
-                Send Reset Link
+              <label>
+                Email
+                <input
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <button type="submit" className="primary-button" disabled={busy}>
+                {busy ? "Please wait…" : "Send reset link"}
               </button>
             </form>
           )}
