@@ -2,6 +2,10 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-24 — Password reset screen fix and UI polish
+- Isolated the password reset screen from login/register, added `hashchange` support, confirm-password validation, Show/Hide toggle, and Sign-in-matched styling (`page.tsx`, `reset-password-panel.tsx`).
+- Verified with `corepack pnpm typecheck`, `corepack pnpm lint`, and `corepack pnpm build`.
+
 ## 2026-12-23 — Forgot Password, README, and Local $0 Demo Wrap-up
 - Recorded DSD-025 (unverified accounts allowed; reset verifies email) and DSD-026 (local $0 demo only).
 - Implemented forgot/reset password API/UI/outbox/tests, `buildApp`, `README.md`, `docs/DEMO_SCRIPT.md`, and `docs/SCREENSHOTS.md`; owner-verified in browser and pushed.
