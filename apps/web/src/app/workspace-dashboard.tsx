@@ -10,6 +10,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
 import { AccountSettingsPanel } from "./account-settings-panel";
 import { AllIssuesPanel } from "./all-issues-panel";
+import { CreateIssueModal } from "./create-issue-modal";
 import { InboxPanel } from "./inbox-panel";
 import { MembersPanel } from "./members-panel";
 import { MyIssuesPanel } from "./my-issues-panel";
@@ -278,6 +279,7 @@ export default function WorkspaceDashboard({
   >("projects");
   const [globalSearch, setGlobalSearch] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showCreateIssueModal, setShowCreateIssueModal] = useState(false);
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -904,14 +906,10 @@ export default function WorkspaceDashboard({
                 <button
                   type="button"
                   className={`${ui.button} ${ui.primaryButton}`}
-                  onClick={() => {
-                    if (!selectedProject && projects[0]) {
-                      setSelectedProject(projects[0]);
-                    }
-                    setActiveSection("projects");
-                  }}
+                  style={{ whiteSpace: "nowrap" }}
+                  onClick={() => setShowCreateIssueModal(true)}
                 >
-                  + Create Issue
+                  <span aria-hidden="true">+</span> Create Issue
                 </button>
               )}
               <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
@@ -1498,6 +1496,19 @@ export default function WorkspaceDashboard({
           )}
         </div>
       </section>
+      {showCreateIssueModal && workspace && (
+        <CreateIssueModal
+          apiBaseUrl={API_ORIGIN}
+          csrfToken={csrfToken}
+          workspaceId={workspace.id}
+          projects={projects}
+          defaultProjectId={selectedProject?.id ?? null}
+          onClose={() => setShowCreateIssueModal(false)}
+          onCreated={() => {
+            setNotice("Issue created.");
+          }}
+        />
+      )}
     </main>
   );
 }
