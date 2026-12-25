@@ -1,7 +1,7 @@
 # Next Steps — Handoff Note
 
 ## Current state
-All local $0 MVP phases (1, 3, 3b, 4, 5, 6, 7, User Settings, Forgot Password, and `buildApp`) are implemented, owner-verified in the browser, and pushed to the private GitHub remote. `DPLAN-021` (cloud/Atlas/AI/Stitch handoff) remains `IN_PROGRESS` per `DSD-026` (local $0 demo only).
+All local `$0` MVP phases and enhancements (`1`, `3`, `3b`, `4`, `5`, `6`, `7`, User Settings/`DSD-024`, Forgot Password/`DSD-025`, Stages 1–6/`DSD-027..DSD-029`, `repro-draft`/`DSD-030`, responsive UI, and top-bar/sidebar polish) are implemented and synced on `master` (`d476dc7`). `DPLAN-021` (asynchronous AI categorization flow and UI contract) remains `IN_PROGRESS` per `DSD-026` (local `$0` demo only). Next step: manual browser verification of the latest UI polish.
 
 ## Latest implementation update — User Settings
 - Recorded `DSD-024` (account deletion = deactivate and anonymize, not hard deletion) and added strict Zod schemas (`9f74812`).

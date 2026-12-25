@@ -147,3 +147,57 @@ For each new decision include context, options considered, decision, consequence
 - **Decision:** Use the installed MongoDB Community 9.0.9 binary for BugTrack in an isolated, single-node replica set bound only to `127.0.0.1:27018`, with a BugTrack-specific local data directory. Preserve the existing standalone Windows service on `127.0.0.1:27017` and its data. Do not connect to or create Atlas. Use 30 minutes idle expiry and 7 days absolute expiry for server-managed sessions. Refresh the browser cookie on authenticated activity only up to the absolute expiry; set `HttpOnly`, `Secure`, `SameSite=Lax`, and `Path=/`; rotate on authentication, revoke on logout, enforce expiry server-side, and require CSRF protection for state-changing requests. No remember-me extension.
 - **Consequences:** The replica set supports local transaction testing; it does not prove Atlas Free workload compatibility. The local 9.0.9 instance is isolated from the existing service and its data. A subsequent owner approval authorized free, local-only Mailpit installation from its official source; v1.35.1 is installed user-locally and bound to loopback for SMTP and UI/API access. Hosted email remains out of scope. Phase 1 remains local-only, uses non-sensitive demo data, and excludes all other phases and paid/cloud services. DPLAN-021 remains IN_PROGRESS.
 
+### DSD-022 — Four-status issue workflow
+- **Date / approver:** 2026-12-22 / Project owner (explicit conversation instruction, Phase 4).
+- **Context:** Issue tracking required a concrete status enum across contracts, API, Kanban board, and filters.
+- **Decision:** Standardize on four issue statuses: `OPEN`, `IN_PROGRESS`, `IN_REVIEW`, and `DONE`.
+- **Consequences:** Enforced in `packages/contracts`, `apps/api`, and `apps/web`.
+
+### DSD-023 — Local-disk attachment storage for $0 local demo
+- **Date / approver:** 2026-12-22 / Project owner (explicit conversation instruction, Phase 7; aligns with DSD-014 `$0` ceiling).
+- **Context:** AWS S3 conflicts with the DSD-014 `$0/month` ceiling.
+- **Decision:** Store uploaded attachments on local disk with magic-byte + UTF-8 validation, atomic per-workspace quota reservation, and hardened download headers. Defer malware scanning and cloud object storage.
+- **Consequences:** Attachments are local-only and not suitable for ephemeral cloud filesystems without a persistent volume.
+
+### DSD-024 — Account deletion via deactivation and anonymization
+- **Date / approver:** 2026-12-23 / Project owner (explicit conversation instruction, User Settings; supplements DSD-008).
+- **Context:** Hard deletion is not an approved feature (DSD-008), and retained comments, issues, activity, and attachments must remain valid.
+- **Decision:** Implement account deletion as deactivation (`isActive: false`) and anonymization (unique non-routable placeholder email and `"Deleted user"` display), blocking deletion with `409` if the user is the sole `ADMIN` of any workspace (guarded by `adminChangeCounter` in a transaction).
+- **Consequences:** Anonymized users cannot log in, appear in member lists, or receive invitations/notifications; historical records render `"Deleted user"`.
+
+### DSD-025 — Password reset via outbox-backed `#reset=` fragment
+- **Date / approver:** 2026-12-23 / Project owner (explicit conversation instruction, Forgot Password).
+- **Context:** Self-service password reset was needed for the local Mailpit flow without leaking tokens in server logs or `Referer` headers.
+- **Decision:** Deliver reset links via the MongoDB-backed outbox (`DSD-020`) using a URL fragment (`#reset=<token>`), strip the fragment with `history.replaceState`, set `Referrer-Policy: no-referrer`, enforce per-email cooldown, daily cap of 5, and per-IP rate limits, and revoke all sessions on reset.
+- **Consequences:** Unverified accounts may request a reset, and a successful reset marks the email verified.
+
+### DSD-026 — Local $0 demo / no cloud deployment baseline
+- **Date / approver:** 2026-12-23 / Project owner (explicit conversation instruction).
+- **Context:** Cloud free tiers introduce cold starts, ephemeral disks, and blocked SMTP.
+- **Decision:** Keep BugTrack as a `$0` local-only demo (`127.0.0.1:3000` / `127.0.0.1:4000`, MongoDB `27018`, Mailpit `1025`/`8025`) with no cloud deployment.
+- **Consequences:** `DPLAN-021` cloud/Atlas/Stitch handoff remains `IN_PROGRESS` for future reference only.
+
+### DSD-027 — Release history scope
+- **Date / approver:** 2026-12-24 / Project owner (explicit conversation instruction, Stage 4; supersedes ADR-007 deferral of Releases).
+- **Context:** `ADR-007` originally deferred release history beyond MVP.
+- **Decision:** Include workspace-scoped release history (`DRAFT`/`RELEASED`, `fixedInReleaseId` linking, optimistic version locking, and `discardedAt` soft-discard) in the local MVP.
+- **Consequences:** Supersedes `ADR-007` only with respect to release history deferral.
+
+### DSD-028 — Non-AI MongoDB text-search duplicate suggestions
+- **Date / approver:** 2026-12-24 / Project owner (explicit conversation instruction, Stage 5a; supersedes ADR-007 deferral of duplicate detection).
+- **Context:** `ADR-007` deferred AI duplicate detection.
+- **Decision:** Provide non-AI "Possible duplicates" suggestions (up to 5, same project only) using a MongoDB text index on `title` and `description`, never blocking issue creation.
+- **Consequences:** Must be labeled "Possible duplicates", never "AI".
+
+### DSD-029 — Deterministic client-side keyword category hints
+- **Date / approver:** 2026-12-24 / Project owner (explicit conversation instruction, Stage 5b).
+- **Context:** While paid asynchronous AI categorization remains deferred in the `$0` demo (`DSD-018`), users benefit from a deterministic local hint.
+- **Decision:** Add a client-side keyword-rule helper (`keyword-category-rules.ts`) that suggests one of the 8 `DSD-006` categories as a non-binding hint labeled "Suggested by keyword rules".
+- **Consequences:** Treated as a separate deterministic feature. Does **not** supersede `DSD-002..DSD-011` or `DSD-018` asynchronous AI categorization specifications.
+
+### DSD-030 — Reproduction-step draft generation
+- **Date / approver:** 2026-12-24 / Project owner (explicit conversation instruction; supersedes DSD-002 exclusion of reproduction-step generation only).
+- **Context:** `DSD-002` originally excluded reproduction-step generation from MVP.
+- **Decision:** Add an explicit user-triggered `repro-draft` endpoint and "Generate repro steps" button that produces an editable draft (using OpenAI only when `OPENAI_API_KEY` is set in `apps/api/.env`, otherwise free rule-based fallback) and never saves without user confirmation.
+- **Consequences:** Supersedes `DSD-002` **only** for reproduction-step generation; `DSD-002..DSD-011` asynchronous AI categorization specifications remain intact.
+

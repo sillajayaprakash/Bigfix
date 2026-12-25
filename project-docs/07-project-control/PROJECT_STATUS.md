@@ -1,9 +1,9 @@
 # Project Status
 
-**Overall status:** The specifically authorized local Phase 3 workspace/project slice is implemented and verified; broader planning and design handoff continue.
-**Application implementation:** Earlier local setup/authentication work and the Phase 3 workspace/project API, membership isolation, responsive UI, and dark auth-screen restyle are committed. The Mailpit captured-email browser flow and expired/reused-link checks passed; workspace/project API role/isolation tests and browser flows passed.
-**Current release target:** MVP.  
-**Last updated:** 2026-12-21.
+**Overall status:** All local `$0` MVP phases and post-MVP local enhancements (`DSD-022` through `DSD-030`) are implemented, tested, and synced with `origin/master` (`d476dc7`). `DPLAN-021` (asynchronous AI categorization flow and UI contract) remains `IN_PROGRESS` per `DSD-026`.
+**Application implementation:** Auth, email verification, password reset (`DSD-025`), user settings/anonymization (`DSD-024`), workspaces/projects, invitations, issues (`DSD-022`), comments/notifications/Socket.IO, local-disk attachments (`DSD-023`), release history (`DSD-027`), non-AI duplicate suggestions (`DSD-028`), deterministic keyword category hints (`DSD-029`), reproduction-step drafts (`DSD-030`), and responsive/UI polish are implemented.
+**Current release target:** Local `$0` Demo / Portfolio (`DSD-026`).  
+**Last updated:** 2026-12-25.
 
 **Design decision:** Current desktop visual direction conditionally approved (DSD-001); design handoff is incomplete. The new responsive dark screens are a simple local implementation where designs were missing, not completion of the design handoff. Work beyond the expressly authorized Phase 3 workspace/project scope remains blocked.
 
