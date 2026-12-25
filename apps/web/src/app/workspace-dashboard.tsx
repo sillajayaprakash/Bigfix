@@ -14,6 +14,7 @@ import { InboxPanel } from "./inbox-panel";
 import { MembersPanel } from "./members-panel";
 import { MyIssuesPanel } from "./my-issues-panel";
 import { NotificationsBell } from "./notifications-bell";
+import { ReleasesPanel } from "./releases-panel";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
 
@@ -270,6 +271,7 @@ export default function WorkspaceDashboard({
     | "all-issues"
     | "my-issues"
     | "inbox"
+    | "releases"
     | "members"
     | "invitations"
     | "settings"
@@ -747,6 +749,15 @@ export default function WorkspaceDashboard({
           </button>
           <button
             className={`${styles.navItem} ${
+              activeSection === "releases" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("releases")}
+          >
+            Releases
+          </button>
+          <button
+            className={`${styles.navItem} ${
               activeSection === "members" ? styles.navItemActive : ""
             }`}
             type="button"
@@ -1006,6 +1017,20 @@ export default function WorkspaceDashboard({
                   setActiveSection("projects");
                 }
               }}
+            />
+          )}
+
+          {activeSection === "releases" && (
+            <ReleasesPanel
+              apiBaseUrl={API_ORIGIN}
+              csrfToken={csrfToken}
+              workspaceId={workspace?.id ?? null}
+              canManageReleases={
+                workspace
+                  ? workspace.role === "ADMIN" ||
+                    workspace.role === "PROJECT_MANAGER"
+                  : false
+              }
             />
           )}
 
