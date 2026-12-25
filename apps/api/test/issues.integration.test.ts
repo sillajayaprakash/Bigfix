@@ -510,10 +510,10 @@ describe("Phase 4 issues", () => {
       expect(res.body.data.items[0].title).toBe("Regex [test] issue");
     }
 
-    // assigneeId=me returns only dev's assigned issues in active projects
+    // assigneeId=me&limit=100 returns only dev's assigned issues in active projects
     const meRes = await request(app)
       .get(
-        `/api/v1/workspaces/${ws1Id}/issues?assigneeId=me&q=${encodeURIComponent("[test]")}`,
+        `/api/v1/workspaces/${ws1Id}/issues?assigneeId=me&limit=100&q=${encodeURIComponent("[test]")}`,
       )
       .set("Cookie", dev.cookie)
       .set("Origin", WEB_ORIGIN)
