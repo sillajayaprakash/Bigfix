@@ -16,6 +16,7 @@
 .select,
 .textarea {
   width: 100%;
+  min-height: 44px;
   box-sizing: border-box;
   background: #0f172a;
   border: 1px solid rgba(148, 163, 184, 0.28);
@@ -45,6 +46,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-height: 44px;
   border-radius: 8px;
   padding: 9px 14px;
   font-size: 13px;
@@ -157,6 +159,7 @@
   background: transparent;
   border: none;
   border-radius: 6px;
+  min-height: 44px;
   padding: 7px 12px;
   font-size: 13px;
   font-weight: 600;
@@ -181,8 +184,9 @@
 
 .kanbanBoard {
   display: grid;
-  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(240px, 1fr));
   gap: 0.75rem;
+  max-width: 100%;
   overflow-x: auto;
   padding-bottom: 0.5rem;
 }

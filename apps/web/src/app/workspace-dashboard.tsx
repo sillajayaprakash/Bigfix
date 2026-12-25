@@ -277,6 +277,33 @@ export default function WorkspaceDashboard({
     | "settings"
   >("projects");
   const [globalSearch, setGlobalSearch] = useState("");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMobileMenuOpen]);
+
+  function selectSection(
+    section:
+      | "projects"
+      | "all-issues"
+      | "my-issues"
+      | "inbox"
+      | "releases"
+      | "members"
+      | "invitations"
+      | "settings",
+  ) {
+    setActiveSection(section);
+    setIsMobileMenuOpen(false);
+  }
   const [pendingInviteCount, setPendingInviteCount] = useState(0);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
@@ -618,8 +645,21 @@ export default function WorkspaceDashboard({
   const canManage = workspace ? canManageProjects(workspace.role) : false;
 
   return (
-    <main className={styles.appShell}>
-      <aside className={styles.sidebar} aria-label="Workspace navigation">
+    <main className={styles.appShell} style={{ overflowX: "hidden" }}>
+      {isMobileMenuOpen && (
+        <div
+          className={styles.drawerBackdrop}
+          aria-hidden="true"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+      <aside
+        id="workspace-sidebar"
+        className={`${styles.sidebar} ${
+          isMobileMenuOpen ? styles.sidebarOpen : ""
+        }`}
+        aria-label="Workspace navigation"
+      >
         <a className={styles.brand} href="/" aria-label="BugTrack home">
           <span className={styles.brandMark} aria-hidden="true">
             B
@@ -707,7 +747,7 @@ export default function WorkspaceDashboard({
               activeSection === "projects" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("projects")}
+            onClick={() => selectSection("projects")}
           >
             Projects
           </button>
@@ -716,7 +756,7 @@ export default function WorkspaceDashboard({
               activeSection === "all-issues" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("all-issues")}
+            onClick={() => selectSection("all-issues")}
           >
             All Issues
           </button>
@@ -725,7 +765,7 @@ export default function WorkspaceDashboard({
               activeSection === "my-issues" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("my-issues")}
+            onClick={() => selectSection("my-issues")}
           >
             My Issues
           </button>
@@ -734,7 +774,7 @@ export default function WorkspaceDashboard({
               activeSection === "inbox" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("inbox")}
+            onClick={() => selectSection("inbox")}
           >
             <span>Inbox</span>
             {unreadNotificationCount + pendingInviteCount > 0 && (
@@ -752,7 +792,7 @@ export default function WorkspaceDashboard({
               activeSection === "releases" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("releases")}
+            onClick={() => selectSection("releases")}
           >
             Releases
           </button>
@@ -761,7 +801,7 @@ export default function WorkspaceDashboard({
               activeSection === "members" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("members")}
+            onClick={() => selectSection("members")}
           >
             Members
           </button>
@@ -770,7 +810,7 @@ export default function WorkspaceDashboard({
               activeSection === "invitations" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("invitations")}
+            onClick={() => selectSection("invitations")}
           >
             <span>Invitations</span>
             {pendingInviteCount > 0 && (
@@ -788,7 +828,7 @@ export default function WorkspaceDashboard({
               activeSection === "settings" ? styles.navItemActive : ""
             }`}
             type="button"
-            onClick={() => setActiveSection("settings")}
+            onClick={() => selectSection("settings")}
           >
             Account settings
           </button>
