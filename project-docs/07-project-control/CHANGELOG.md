@@ -2,6 +2,10 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-25 — Stage 2 Inbox and My Issues
+- Added `GET /api/v1/workspaces/:workspaceId/issues` (`assigneeId=me`, escaped search, limit max 100, archived project exclusion, `"Deleted user"` display, non-member `404`).
+- Added unified `Inbox` (`inbox-panel.tsx`) and `My Issues` (`my-issues-panel.tsx`) sidebar sections with summary cards, empty/error states, and tests.
+
 ## 2026-12-25 — Stage 1 Loose Ends
 - Updated pending-invitation sidebar badge on accept/decline (`members-panel.tsx`, `workspace-dashboard.tsx`, `workspace-dashboard.test.tsx`).
 - Moved email verification links from `?token=` to `#verify=<token>` with `history.replaceState` (`outbox.ts`, `page.tsx`, `auth.integration.test.ts`).
