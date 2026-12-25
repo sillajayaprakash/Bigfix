@@ -1055,33 +1055,74 @@ export function IssuesPanel({
             )}
           </div>
 
-          <p style={{ whiteSpace: "pre-wrap", marginTop: "0.75rem" }}>
-            {selectedIssue.description || "No description provided."}
-          </p>
+          <div className={ui.detailGrid}>
+            <div style={{ minWidth: 0 }}>
+              <p style={{ whiteSpace: "pre-wrap", marginTop: 0 }}>
+                {selectedIssue.description || "No description provided."}
+              </p>
 
-          {selectedIssue.labels.length > 0 && (
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              {selectedIssue.labels.map((label) => (
-                <span key={label} className={styles.badge}>
-                  {label}
-                </span>
-              ))}
+              {selectedIssue.labels.length > 0 && (
+                <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                  {selectedIssue.labels.map((label) => (
+                    <span key={label} className={styles.badge}>
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <p
+                className={styles.muted}
+                style={{
+                  marginTop: "0.75rem",
+                  padding: "0.5rem 0.75rem",
+                  borderRadius: "6px",
+                  border: "1px dashed var(--border, #2a2f3a)",
+                  fontSize: "0.85rem",
+                }}
+              >
+                AI category suggestions are unavailable for this deployment. You
+                can choose or change the category manually.
+              </p>
             </div>
-          )}
 
-          <p
-            className={styles.muted}
-            style={{
-              marginTop: "0.75rem",
-              padding: "0.5rem 0.75rem",
-              borderRadius: "6px",
-              border: "1px dashed var(--border, #2a2f3a)",
-              fontSize: "0.85rem",
-            }}
-          >
-            AI category suggestions are unavailable for this deployment. You can
-            choose or change the category manually.
-          </p>
+            <aside
+              className={ui.detailProperties}
+              aria-label="Issue properties"
+            >
+              <h5 style={{ margin: 0, fontSize: "0.9rem" }}>Properties</h5>
+              <div style={{ fontSize: "0.85rem" }}>
+                <span className={styles.muted}>Status: </span>
+                <strong>
+                  {selectedIssue.archivedAt
+                    ? "Archived"
+                    : formatStatusLabel(selectedIssue.status)}
+                </strong>
+              </div>
+              <div style={{ fontSize: "0.85rem" }}>
+                <span className={styles.muted}>Priority: </span>
+                <strong>{selectedIssue.priority}</strong>
+              </div>
+              <div style={{ fontSize: "0.85rem" }}>
+                <span className={styles.muted}>Severity: </span>
+                <strong>{selectedIssue.severity}</strong>
+              </div>
+              <div style={{ fontSize: "0.85rem" }}>
+                <span className={styles.muted}>Category: </span>
+                <strong>{selectedIssue.category}</strong>
+              </div>
+              <div style={{ fontSize: "0.85rem" }}>
+                <span className={styles.muted}>Type: </span>
+                <strong>{selectedIssue.type}</strong>
+              </div>
+              <div style={{ fontSize: "0.85rem" }}>
+                <span className={styles.muted}>Assignee: </span>
+                <strong>
+                  {selectedIssue.assigneeId ? "Assigned" : "Unassigned"}
+                </strong>
+              </div>
+            </aside>
+          </div>
 
           {canWrite && !selectedIssue.archivedAt && (
             <div
