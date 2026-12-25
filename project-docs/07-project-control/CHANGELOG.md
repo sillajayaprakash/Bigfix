@@ -2,6 +2,12 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-25 — Stage 1 Loose Ends
+- Updated pending-invitation sidebar badge on accept/decline (`members-panel.tsx`, `workspace-dashboard.tsx`, `workspace-dashboard.test.tsx`).
+- Moved email verification links from `?token=` to `#verify=<token>` with `history.replaceState` (`outbox.ts`, `page.tsx`, `auth.integration.test.ts`).
+- Hardened `.github/workflows/ci.yml` with `permissions: contents: read`, Node 24, and full commit SHA pins.
+- Verified `buildApp` `uploadDir` option, Socket.IO `comment:created` E2E test, and `docs/screenshots/` PII check.
+
 ## 2026-12-24 — Password reset screen fix and UI polish
 - Isolated the password reset screen from login/register, added `hashchange` support, confirm-password validation, Show/Hide toggle, and Sign-in-matched styling (`page.tsx`, `reset-password-panel.tsx`).
 - Verified with `corepack pnpm typecheck`, `corepack pnpm lint`, and `corepack pnpm build`.
