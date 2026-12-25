@@ -246,6 +246,139 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
     return { userId: auth.user._id, membership, project };
   }
 
+  // GET /workspaces/:workspaceId/dashboard/activity
+  router.get(
+    "/workspaces/:workspaceId/dashboard/activity",
+    authenticate,
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(response);
+        if (!auth) {
+          sendError(response, 401, "UNAUTHORIZED", "Authentication required.");
+          return;
+        }
+        const workspaceId = parseObjectId(request.params.workspaceId);
+        if (!workspaceId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const membership = await memberships.findOne({
+          workspaceId,
+          userId: auth.user._id,
+        });
+        if (!membership) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const rawDays = request.query.days;
+        const days =
+          rawDays === undefined ? 14 : Number.parseInt(String(rawDays), 10);
+        if (days !== 7 && days !== 14 && days !== 30) {
+          sendError(
+            response,
+            400,
+            "VALIDATION_ERROR",
+            "days must be 7, 14, or 30.",
+          );
+          return;
+        }
+
+        const activeProjects = await projects
+          .find({ workspaceId, status: "ACTIVE" }, { projection: { _id: 1 } })
+          .toArray();
+        const activeProjectIds = activeProjects.map((p) => p._id);
+
+        const now = new Date();
+        const start = new Date(
+          Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate() - (days - 1),
+          ),
+        );
+
+        const [createdAgg, resolvedAgg] =
+          activeProjectIds.length === 0
+            ? [[], []]
+            : await Promise.all([
+                issues
+                  .aggregate<{ _id: string; count: number }>([
+                    {
+                      $match: {
+                        workspaceId,
+                        projectId: { $in: activeProjectIds },
+                        archivedAt: null,
+                        createdAt: { $gte: start },
+                      },
+                    },
+                    {
+                      $group: {
+                        _id: {
+                          $dateToString: {
+                            format: "%Y-%m-%d",
+                            date: "$createdAt",
+                          },
+                        },
+                        count: { $sum: 1 },
+                      },
+                    },
+                  ])
+                  .toArray(),
+                issues
+                  .aggregate<{ _id: string; count: number }>([
+                    {
+                      $match: {
+                        workspaceId,
+                        projectId: { $in: activeProjectIds },
+                        archivedAt: null,
+                        status: "DONE",
+                        updatedAt: { $gte: start },
+                      },
+                    },
+                    {
+                      $group: {
+                        _id: {
+                          $dateToString: {
+                            format: "%Y-%m-%d",
+                            date: "$updatedAt",
+                          },
+                        },
+                        count: { $sum: 1 },
+                      },
+                    },
+                  ])
+                  .toArray(),
+              ]);
+
+        const createdMap = new Map(createdAgg.map((d) => [d._id, d.count]));
+        const resolvedMap = new Map(resolvedAgg.map((d) => [d._id, d.count]));
+        const series: Array<{
+          date: string;
+          created: number;
+          resolved: number;
+        }> = [];
+        for (let i = 0; i < days; i++) {
+          const day = new Date(start.getTime() + i * 86_400_000);
+          const dateStr = day.toISOString().slice(0, 10);
+          series.push({
+            date: dateStr,
+            created: createdMap.get(dateStr) ?? 0,
+            resolved: resolvedMap.get(dateStr) ?? 0,
+          });
+        }
+
+        response.status(200).json({
+          success: true,
+          message: "Dashboard activity loaded.",
+          data: { days, series },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   // GET /workspaces/:workspaceId/issues
   router.get(
     "/workspaces/:workspaceId/issues",

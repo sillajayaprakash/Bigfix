@@ -527,4 +527,58 @@ describe("Phase 4 issues", () => {
       .set("Origin", WEB_ORIGIN)
       .expect(400);
   });
+
+  it("returns dashboard activity series for all roles, 404 for non-members, and rejects invalid days", async () => {
+    const admin = await createActor("act-admin");
+    const viewer = await createActor("act-viewer");
+    const outsider = await createActor("act-outsider");
+
+    const { workspaceId, projectId } = await seedWorkspaceProject(
+      admin,
+      "Activity WS",
+      "ACTIVE",
+    );
+    await addMember(workspaceId, viewer, "VIEWER");
+
+    await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "Activity issue",
+        description: "desc",
+        type: "BUG",
+        category: "AUTHENTICATION",
+        priority: "MEDIUM",
+        severity: "MINOR",
+      })
+      .expect(201);
+
+    await request(app)
+      .get(`/api/v1/workspaces/${workspaceId}/dashboard/activity?days=14`)
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(404);
+
+    await request(app)
+      .get(`/api/v1/workspaces/${workspaceId}/dashboard/activity?days=99`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(400);
+
+    for (const actor of [admin, viewer]) {
+      const res = await request(app)
+        .get(`/api/v1/workspaces/${workspaceId}/dashboard/activity?days=7`)
+        .set("Cookie", actor.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .expect(200);
+      expect(res.body.data.days).toBe(7);
+      expect(res.body.data.series).toHaveLength(7);
+      const totalCreated = (
+        res.body.data.series as Array<{ created: number }>
+      ).reduce((sum, item) => sum + item.created, 0);
+      expect(totalCreated).toBe(1);
+    }
+  });
 });
