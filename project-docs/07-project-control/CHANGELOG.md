@@ -2,6 +2,11 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-25 — Stage 6 Hardening, Docs & Final Check
+- Ran `corepack pnpm audit` (0 known vulnerabilities).
+- Verified 5 consecutive API test runs (10 files, 42 tests each) and 3 consecutive web test runs (4 files, 11 tests each) with 0 flaky tests.
+- Updated `README.md` with Original Idea vs. What Is Built table and Known Limitations; refreshed `docs/SCREENSHOTS.md` and `docs/DEMO_SCRIPT.md`.
+
 ## 2026-12-25 — Stage 5 Duplicate & Keyword Category Suggestions (Not AI)
 - Added `issues_text_title_description` text index (`collections.ts`) and `GET /api/v1/workspaces/:workspaceId/projects/:projectId/issues/duplicates` (`router.ts`, `issues.integration.test.ts`) returning up to 5 project-scoped matches.
 - Added `suggestCategoryByKeywords()` (`keyword-category-rules.ts`, `issues-panel.tsx`, `issues-panel.test.tsx`) showing `"Suggested by keyword rules"` while keeping manual category selection required.

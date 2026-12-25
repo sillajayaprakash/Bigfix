@@ -64,6 +64,23 @@ corepack pnpm test
 corepack pnpm build
 ```
 
+## Original Idea vs. What Is Built
+
+| Area | Original Idea | What Is Built | Status |
+| :--- | :--- | :--- | :--- |
+| AI Categorization | OpenAI / LLM | Client-side keyword rules (`"Suggested by keyword rules"`); manual choice required | Built without AI |
+| Duplicate Detection | AI / semantic | Project-scoped MongoDB text index (`$text` on title & description, limit 5) | Built without AI |
+| Reproduction Steps | AI-generated | Plain-text issue description | Not built as AI |
+| Background Jobs | Redis / BullMQ | MongoDB-backed encrypted `outbox_events` | Replaced ($0 local) |
+| File Storage | AWS S3 | Local disk outside repo with magic-byte/UTF-8 validation & atomic quotas | Replaced ($0 local) |
+| OpenAI Integration | Paid API | Not used | Deferred ($0 rule) |
+
+## Known Limitations
+
+- **Malware scanning:** Deferred for uploaded attachments; files are validated by magic bytes / UTF-8 checks and served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+- **AI features:** Deferred (`$0` local rule).
+- **Cloud hosting:** Deferred; configured for local `127.0.0.1` execution.
+
 ## Deferred Features
 
 - **AI categorization:** Deferred; manual category selection is required when creating/editing issues.

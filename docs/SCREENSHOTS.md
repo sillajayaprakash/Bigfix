@@ -1,10 +1,10 @@
-# BugTrack Demo Screenshots Checklist
+# Screenshots Checklist
 
-1. **Sign-in & Registration Screen:** Dark-mode auth form with "Forgot password?" toggle.
-2. **Mailpit Inbox:** Captured verification, invitation, and password-reset (`#reset=...`) emails.
-3. **Workspace & Project Dashboard:** Workspace selector, project list, and real aggregation summary cards.
-4. **Kanban Board:** 4-column board (`OPEN`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`) with keyboard move controls.
-5. **Issue Detail:** Metadata, activity history, attachments list, comments with `@mentions`, and DSD-018 AI-unavailable notice.
-6. **Notification Bell:** Header bell showing unread count and live notifications.
-7. **Members & Invites:** Workspace member list, role selector, pending invites with Resend/Revoke, and Inbox accept/decline.
-8. **Account Settings:** Profile, Change Password, Change Email, and Deactivate/Anonymize Account forms.
+1. `docs/screenshots/projects.png` — Project Issues List & empty state
+2. `docs/screenshots/kanban.png` — 4-column Kanban board
+3. `docs/screenshots/dashboard.png` — Workspace Dashboard with summary cards & 14-day SVG activity chart
+4. `docs/screenshots/create-issue.png` — Create Issue form with keyword category suggestion
+5. **Inbox** — Unified notifications + workspace invitations
+6. **My Issues** — Assigned issues with summary cards
+7. **All Issues** — Workspace-wide issue table & top-bar search
+8. **Releases** — Release list, detail view, and fixed issues
