@@ -1,6 +1,7 @@
 import type { Db } from "mongodb";
 import { createApp } from "./app.js";
 import { createAttachmentRouter, getDefaultUploadDir } from "./attachments/router.js";
+import { createReleaseRouter } from "./releases/router.js";
 import { createAuthRouter } from "./auth/router.js";
 import { createSettingsRouter } from "./auth/settings-router.js";
 import { createCollaborationRouter } from "./collaboration/router.js";
@@ -58,11 +59,14 @@ export function buildApp(db: Db, options: BuildAppOptions) {
     options.uploadDir ?? getDefaultUploadDir(),
   );
 
+  const releaseRouter = createReleaseRouter(db, db.client);
+
   return createApp(
     authRouter,
     options.webOrigin,
     workspaceProjectRouter,
     issueRouter,
+    releaseRouter,
     invitationRouter,
     collaborationRouter,
     attachmentRouter,

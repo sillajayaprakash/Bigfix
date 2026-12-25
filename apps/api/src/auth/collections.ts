@@ -123,11 +123,27 @@ export interface IssueDocument {
   reporterId: ObjectId;
   assigneeId: ObjectId | null;
   version: number;
+  fixedInReleaseId?: ObjectId | null;
   attachmentCount?: number;
   attachmentBytesUsed?: number;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface ReleaseDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  version: string;
+  name: string;
+  notes: string;
+  status: "DRAFT" | "RELEASED";
+  releaseDate: Date | null;
+  createdBy: ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+  discardedAt: Date | null;
+  lockVersion: number;
 }
 
 export interface InvitationDocument {

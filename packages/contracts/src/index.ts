@@ -146,6 +146,36 @@ export const updateIssueSchema = z
     { message: "At least one field must be provided for update." },
   );
 
+export const RELEASE_STATUSES = ["DRAFT", "RELEASED"] as const;
+export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
+
+export const RELEASE_VERSION_REGEX = /^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$/;
+
+export const createReleaseSchema = z
+  .object({
+    version: z.string().trim().regex(RELEASE_VERSION_REGEX),
+    name: z.string().trim().min(1).max(120),
+    notes: z.string().trim().max(5000).default(""),
+    releaseDate: z.string().datetime().nullable().optional(),
+  })
+  .strict();
+
+export const updateReleaseSchema = z
+  .object({
+    version: z.string().trim().regex(RELEASE_VERSION_REGEX).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    notes: z.string().trim().max(5000).optional(),
+    releaseDate: z.string().datetime().nullable().optional(),
+    lockVersion: z.number().int().min(1),
+  })
+  .strict();
+
+export const linkReleaseIssueSchema = z
+  .object({
+    issueId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+  })
+  .strict();
+
 export const issueListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   status: issueStatusSchema.optional(),

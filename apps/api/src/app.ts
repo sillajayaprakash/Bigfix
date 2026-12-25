@@ -10,6 +10,7 @@ export function createApp(
   invitationRouter?: Router,
   collaborationRouter?: Router,
   attachmentRouter?: Router,
+  releaseRouter?: Router,
 ) {
   const app = express();
 
@@ -45,6 +46,9 @@ export function createApp(
   }
   if (attachmentRouter) {
     app.use("/api/v1", attachmentRouter);
+  }
+  if (releaseRouter) {
+    app.use("/api/v1", releaseRouter);
   }
 
   app.use((_request, response) => {
