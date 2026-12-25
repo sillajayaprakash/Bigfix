@@ -201,4 +201,84 @@ describe("WorkspaceDashboard (user with no workspaces)", () => {
       expect(screen.getByText("Acme Corp")).toBeInTheDocument();
     });
   });
+
+  it("updates pending-invitation sidebar badge after declining an invitation", async () => {
+    let declined = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/v1/workspaces?")) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: "Workspaces loaded.",
+            data: {
+              items: [],
+              pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/invitations/inbox")) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: "Inbox loaded.",
+            data: {
+              items: declined
+                ? []
+                : [
+                    {
+                      id: "inv-1",
+                      workspaceId: "ws-1",
+                      workspaceName: "Acme Corp",
+                      role: "DEVELOPER",
+                      expiresAt: "2026-12-31T00:00:00.000Z",
+                    },
+                  ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/invitations/inv-1/decline") && init?.method === "POST") {
+        declined = true;
+        return new Response(
+          JSON.stringify({ success: true, message: "Declined.", data: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: true, message: "OK", data: {} }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <WorkspaceDashboard
+        user={mockUser}
+        csrfToken="csrf-123"
+        onLogout={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText("1 pending invitations"),
+      ).toHaveTextContent("1");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Invitations/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByLabelText(/pending invitations/i),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

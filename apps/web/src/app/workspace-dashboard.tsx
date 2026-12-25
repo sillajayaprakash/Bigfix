@@ -897,6 +897,7 @@ export default function WorkspaceDashboard({
               currentUserId={user.id}
               isAdmin={workspace ? workspace.role === "ADMIN" : false}
               onMembershipChanged={() => window.location.reload()}
+              onInboxCountChange={setPendingInviteCount}
             />
           )}
 
@@ -909,6 +910,7 @@ export default function WorkspaceDashboard({
                 currentUserId={user.id}
                 isAdmin={workspace.role === "ADMIN"}
                 onMembershipChanged={() => window.location.reload()}
+                onInboxCountChange={setPendingInviteCount}
               />
             ) : (
               !isLoadingWorkspaces &&

@@ -43,6 +43,7 @@ interface MembersPanelProps {
   currentUserId: string;
   isAdmin: boolean;
   onMembershipChanged: () => void;
+  onInboxCountChange?: (count: number) => void;
 }
 
 export function MembersPanel({
@@ -52,6 +53,7 @@ export function MembersPanel({
   currentUserId,
   isAdmin,
   onMembershipChanged,
+  onInboxCountChange,
 }: MembersPanelProps) {
   const [inbox, setInbox] = useState<InboxInviteRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
@@ -72,11 +74,12 @@ export function MembersPanel({
       const body = await res.json();
       if (res.ok && body.success) {
         setInbox(body.data.items);
+        onInboxCountChange?.(body.data.items.length);
       }
     } catch {
       // Ignore transient inbox load error
     }
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, onInboxCountChange]);
 
   const loadWorkspaceMembers = useCallback(async () => {
     if (!workspaceId) return;
