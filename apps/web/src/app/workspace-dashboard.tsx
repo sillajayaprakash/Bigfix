@@ -9,6 +9,7 @@ import {
 import { useEffect, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
 import { AccountSettingsPanel } from "./account-settings-panel";
+import { AllIssuesPanel } from "./all-issues-panel";
 import { InboxPanel } from "./inbox-panel";
 import { MembersPanel } from "./members-panel";
 import { MyIssuesPanel } from "./my-issues-panel";
@@ -265,8 +266,15 @@ export default function WorkspaceDashboard({
   const [projectPageCount, setProjectPageCount] = useState(0);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [activeSection, setActiveSection] = useState<
-    "projects" | "my-issues" | "inbox" | "members" | "invitations" | "settings"
+    | "projects"
+    | "all-issues"
+    | "my-issues"
+    | "inbox"
+    | "members"
+    | "invitations"
+    | "settings"
   >("projects");
+  const [globalSearch, setGlobalSearch] = useState("");
   const [pendingInviteCount, setPendingInviteCount] = useState(0);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
@@ -703,6 +711,15 @@ export default function WorkspaceDashboard({
           </button>
           <button
             className={`${styles.navItem} ${
+              activeSection === "all-issues" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("all-issues")}
+          >
+            All Issues
+          </button>
+          <button
+            className={`${styles.navItem} ${
               activeSection === "my-issues" ? styles.navItemActive : ""
             }`}
             type="button"
@@ -810,6 +827,34 @@ export default function WorkspaceDashboard({
           </div>
           {workspace && (
             <div className={styles.topbarMeta}>
+              <input
+                className={ui.input}
+                style={{ maxWidth: "220px", padding: "6px 10px" }}
+                type="search"
+                aria-label="Search current workspace issues"
+                placeholder="Search workspace issues..."
+                value={globalSearch}
+                onChange={(e) => {
+                  setGlobalSearch(e.target.value);
+                  if (e.target.value.trim()) {
+                    setActiveSection("all-issues");
+                  }
+                }}
+              />
+              {workspace.role !== "VIEWER" && projects.length > 0 && (
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.primaryButton}`}
+                  onClick={() => {
+                    if (!selectedProject && projects[0]) {
+                      setSelectedProject(projects[0]);
+                    }
+                    setActiveSection("projects");
+                  }}
+                >
+                  + Create Issue
+                </button>
+              )}
               <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
               <span className={styles.slugText}>{workspace.slug}</span>
             </div>
@@ -916,6 +961,21 @@ export default function WorkspaceDashboard({
             <p className={styles.loadingState} role="status">
               Loading workspace…
             </p>
+          )}
+
+          {activeSection === "all-issues" && (
+            <AllIssuesPanel
+              apiBaseUrl={API_ORIGIN}
+              workspaceId={workspace?.id ?? null}
+              initialSearch={globalSearch}
+              onOpenProject={(projectId) => {
+                const target = projects.find((p) => p.id === projectId);
+                if (target) {
+                  setSelectedProject(target);
+                  setActiveSection("projects");
+                }
+              }}
+            />
           )}
 
           {activeSection === "inbox" && (

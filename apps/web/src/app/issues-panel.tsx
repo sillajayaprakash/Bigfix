@@ -155,6 +155,9 @@ export function IssuesPanel({
   );
   const [summary, setSummary] = useState<WorkspaceSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [activitySeries, setActivitySeries] = useState<
+    Array<{ date: string; created: number; resolved: number }>
+  >([]);
 
   const loadIssues = useCallback(async () => {
     setLoading(true);
@@ -208,13 +211,22 @@ export function IssuesPanel({
   const loadSummary = useCallback(async () => {
     setSummaryLoading(true);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/summary`,
-        { credentials: "include" },
-      );
+      const [res, actRes] = await Promise.all([
+        fetch(`${apiBaseUrl}/api/v1/workspaces/${workspaceId}/summary`, {
+          credentials: "include",
+        }),
+        fetch(
+          `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/dashboard/activity?days=14`,
+          { credentials: "include" },
+        ),
+      ]);
       const body = await res.json();
       if (res.ok && body.success) {
         setSummary(body.data);
+      }
+      const actBody = await actRes.json();
+      if (actRes.ok && actBody.success && Array.isArray(actBody.data?.series)) {
+        setActivitySeries(actBody.data.series);
       }
     } catch {
       // Handled by main error banner if needed
@@ -841,6 +853,59 @@ export function IssuesPanel({
                   })}
                 </div>
               </div>
+            </div>
+          )}
+          {activitySeries.length > 0 && (
+            <div
+              style={{
+                marginTop: "0.75rem",
+                padding: "0.75rem",
+                border: "1px solid var(--border, #2a2f3a)",
+                borderRadius: "8px",
+              }}
+            >
+              <div className={styles.muted} style={{ marginBottom: "0.5rem" }}>
+                14-Day Activity (Created vs Resolved)
+              </div>
+              <svg
+                viewBox="0 0 280 80"
+                style={{ width: "100%", height: "80px", display: "block" }}
+                role="img"
+                aria-label={`14-day activity: ${activitySeries.reduce((s, d) => s + d.created, 0)} created, ${activitySeries.reduce((s, d) => s + d.resolved, 0)} resolved`}
+              >
+                {activitySeries.map((day, idx) => {
+                  const maxVal = Math.max(
+                    1,
+                    ...activitySeries.map((d) => Math.max(d.created, d.resolved)),
+                  );
+                  const cH = Math.round((day.created / maxVal) * 60);
+                  const rH = Math.round((day.resolved / maxVal) * 60);
+                  const x = idx * 20;
+                  return (
+                    <g key={day.date}>
+                      <rect
+                        x={x + 2}
+                        y={70 - cH}
+                        width={7}
+                        height={cH}
+                        fill="#38bdf8"
+                        rx={1}
+                      />
+                      <rect
+                        x={x + 10}
+                        y={70 - rH}
+                        width={7}
+                        height={rH}
+                        fill="#4ade80"
+                        rx={1}
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+              <p className={styles.muted} style={{ fontSize: "0.8rem", margin: "0.25rem 0 0" }}>
+                Total created: {activitySeries.reduce((s, d) => s + d.created, 0)} · Total resolved: {activitySeries.reduce((s, d) => s + d.resolved, 0)}
+              </p>
             </div>
           )}
         </div>
