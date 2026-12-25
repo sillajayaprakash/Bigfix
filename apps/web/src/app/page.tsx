@@ -199,11 +199,20 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get("token");
-    if (!token || verificationStarted.current) {
+    const hash = window.location.hash;
+    const rawToken = hash.startsWith("#verify=")
+      ? hash.slice("#verify=".length)
+      : null;
+    if (!rawToken || verificationStarted.current) {
       return;
     }
     verificationStarted.current = true;
+    const token = decodeURIComponent(rawToken);
+    window.history.replaceState(
+      {},
+      "",
+      window.location.pathname + window.location.search,
+    );
 
     const parsed = verifyEmailSchema.safeParse({ token });
     if (!parsed.success) {
@@ -219,7 +228,6 @@ export default function HomePage() {
       .then(() => {
         setMode("login");
         setNotice("Email verified. You can now sign in.");
-        window.history.replaceState({}, "", window.location.pathname);
       })
       .catch((error: unknown) => {
         setErrorMessage(

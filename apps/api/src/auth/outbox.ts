@@ -146,7 +146,7 @@ export async function dispatchVerificationEmailOnce(
       });
     } else {
       const verificationUrl = new URL("/", webOrigin);
-      verificationUrl.searchParams.set("token", token);
+      verificationUrl.hash = `verify=${encodeURIComponent(token)}`;
       await sendEmail({
         to: event.recipient,
         subject: "Verify your BugTrack email",

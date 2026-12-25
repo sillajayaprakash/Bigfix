@@ -98,7 +98,7 @@ describe("Phase 1 authentication", () => {
     expect(dispatchResult).toBe("sent");
     expect(deliveredText).toContain(verificationToken);
     expect(deliveredText).toContain(
-      `${WEB_ORIGIN}/?token=${verificationToken}`,
+      `${WEB_ORIGIN}/#verify=${verificationToken}`,
     );
     const sentEvent = await outbox.findOne({ _id: event!._id });
     expect(sentEvent?.status).toBe("sent");
