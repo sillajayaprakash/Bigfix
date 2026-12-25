@@ -15,6 +15,7 @@ import {
 } from "@bugtrack/contracts";
 import { AttachmentsPanel } from "./attachments-panel";
 import { CommentsPanel } from "./comments-panel";
+import { suggestCategoryByKeywords } from "./keyword-category-rules";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
 
@@ -585,6 +586,11 @@ export function IssuesPanel({
                   </option>
                 ))}
               </select>
+              {suggestCategoryByKeywords(title) && (
+                <span className={styles.muted} style={{ fontSize: "0.78rem" }}>
+                  Suggested by keyword rules: {suggestCategoryByKeywords(title)}
+                </span>
+              )}
             </label>
             <label className={styles.fieldLabel}>
               Priority

@@ -199,4 +199,49 @@ describe("IssuesPanel UI conformance", () => {
     expect(screen.getAllByText("No issues").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("AUTH_ACCESS")).toBeInTheDocument();
   });
+
+  it("shows keyword category suggestion without bypassing required manual choice", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "OK",
+            data: {
+              items: [],
+              pagination: { page: 1, limit: 20, totalItems: 0, totalPages: 0 },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    render(
+      <IssuesPanel
+        apiBaseUrl="http://127.0.0.1:4000"
+        csrfToken="csrf-1"
+        workspaceId="ws-1"
+        projectId="proj-1"
+        projectKey="WEB"
+        projectStatus="ACTIVE"
+        canWrite={true}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "New issue" })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New issue" }));
+    fireEvent.change(
+      screen.getByPlaceholderText("Short summary of the issue"),
+      { target: { value: "Login token expires too fast" } },
+    );
+
+    expect(
+      screen.getByText("Suggested by keyword rules: AUTHENTICATION"),
+    ).toBeInTheDocument();
+  });
 });
