@@ -70,9 +70,9 @@ corepack pnpm build
 | :--- | :--- | :--- | :--- |
 | AI Categorization | OpenAI / LLM | Client-side keyword rules (`"Suggested by keyword rules"`); manual choice required | Built without AI |
 | Duplicate Detection | AI / semantic | Project-scoped MongoDB text index (`$text` on title & description, limit 5) | Built without AI |
-| Reproduction Steps | AI-generated | Plain-text issue description | Not built as AI |
-| Background Jobs | Redis / BullMQ | MongoDB-backed encrypted `outbox_events` | Replaced ($0 local) |
-| File Storage | AWS S3 | Local disk outside repo with magic-byte/UTF-8 validation & atomic quotas | Replaced ($0 local) |
+| Reproduction Steps | AI-generated | Editable draft generator (`POST .../repro-draft`, optional OpenAI or free rules) | Built (manual approval) |
+| Background Jobs | Redis / BullMQ | MongoDB-backed encrypted `outbox_events` (Redis is not used) | Replaced ($0 local) |
+| File Storage | AWS S3 | Local disk outside repo with magic-byte/UTF-8 validation & atomic quotas (AWS S3 is not used) | Replaced ($0 local) |
 | OpenAI Integration | Paid API | Not used | Deferred ($0 rule) |
 
 ## Known Limitations
