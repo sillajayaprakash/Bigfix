@@ -680,7 +680,12 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => setActiveSection("projects")}
           >
-            Projects
+            <span>Projects</span>
+            {projects.length > 0 && (
+              <span className={ui.statusBadge} style={{ marginLeft: "auto" }}>
+                {projects.length}
+              </span>
+            )}
           </button>
           <button
             className={`${styles.navItem} ${

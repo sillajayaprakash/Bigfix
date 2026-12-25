@@ -44,7 +44,7 @@ function statusBadgeClass(status: string): string {
     case "DONE":
       return `${ui.statusBadge} ${ui.badgeDone}`;
     default:
-      return ui.statusBadge;
+      return ui.statusBadge ?? "";
   }
 }
 
@@ -55,7 +55,7 @@ function priorityBadgeClass(priority: string): string {
     case "HIGH":
       return `${ui.statusBadge} ${ui.badgePriorityHigh}`;
     default:
-      return ui.statusBadge;
+      return ui.statusBadge ?? "";
   }
 }
 
