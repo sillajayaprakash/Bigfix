@@ -18,6 +18,21 @@ import { CommentsPanel } from "./comments-panel";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
 
+function formatStatusLabel(status: string): string {
+  switch (status) {
+    case "OPEN":
+      return "Open";
+    case "IN_PROGRESS":
+      return "In Progress";
+    case "IN_REVIEW":
+      return "In Review";
+    case "DONE":
+      return "Done";
+    default:
+      return status;
+  }
+}
+
 interface IssueRecord {
   id: string;
   workspaceId: string;
@@ -391,47 +406,61 @@ export function IssuesPanel({
             Track bugs, tasks, and features.
           </p>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className={
-              viewMode === "list"
-                ? styles.primaryButton
-                : styles.secondaryButton
-            }
-            onClick={() => setViewMode("list")}
+        <div
+          style={{
+            display: "flex",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div
+            className={ui.segmentedGroup}
+            role="tablist"
+            aria-label="Issue views"
           >
-            List
-          </button>
-          <button
-            type="button"
-            className={
-              viewMode === "kanban"
-                ? styles.primaryButton
-                : styles.secondaryButton
-            }
-            onClick={() => setViewMode("kanban")}
-          >
-            Kanban
-          </button>
-          <button
-            type="button"
-            className={
-              viewMode === "dashboard"
-                ? styles.primaryButton
-                : styles.secondaryButton
-            }
-            onClick={() => setViewMode("dashboard")}
-          >
-            Dashboard
-          </button>
-          {canWrite && projectStatus === "ACTIVE" && (
             <button
               type="button"
-              className={styles.primaryButton}
-              onClick={() => setShowCreate((prev) => !prev)}
+              role="tab"
+              aria-selected={viewMode === "list"}
+              className={`${ui.segmentedTab} ${
+                viewMode === "list" ? ui.segmentedTabActive : ""
+              }`}
+              onClick={() => setViewMode("list")}
             >
-              {showCreate ? "Cancel" : "New Issue"}
+              List
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "kanban"}
+              className={`${ui.segmentedTab} ${
+                viewMode === "kanban" ? ui.segmentedTabActive : ""
+              }`}
+              onClick={() => setViewMode("kanban")}
+            >
+              Kanban
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "dashboard"}
+              className={`${ui.segmentedTab} ${
+                viewMode === "dashboard" ? ui.segmentedTabActive : ""
+              }`}
+              onClick={() => setViewMode("dashboard")}
+            >
+              Dashboard
+            </button>
+          </div>
+          {canWrite && projectStatus === "ACTIVE" && !showCreate && (
+            <button
+              type="button"
+              className={`${ui.button} ${ui.primaryButton}`}
+              onClick={() => setShowCreate(true)}
+            >
+              <span aria-hidden="true">+</span> New Issue
             </button>
           )}
         </div>
@@ -455,10 +484,10 @@ export function IssuesPanel({
             marginBottom: "1rem",
           }}
         >
-          <label className={styles.fieldLabel}>
-            Title *
+          <label className={ui.field}>
+            <span className={ui.label}>Title *</span>
             <input
-              className={styles.input}
+              className={ui.input}
               type="text"
               required
               maxLength={200}
@@ -467,10 +496,10 @@ export function IssuesPanel({
               placeholder="Short summary of the issue"
             />
           </label>
-          <label className={styles.fieldLabel}>
-            Description
+          <label className={ui.field}>
+            <span className={ui.label}>Description</span>
             <textarea
-              className={styles.input}
+              className={ui.textarea}
               rows={3}
               maxLength={5000}
               value={description}
@@ -554,70 +583,78 @@ export function IssuesPanel({
               placeholder="ui, auth"
             />
           </label>
-          <div>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
             <button
               type="submit"
-              className={styles.primaryButton}
+              className={`${ui.button} ${ui.primaryButton}`}
               disabled={submitting}
             >
               {submitting ? "Creating..." : "Create Issue"}
+            </button>
+            <button
+              type="button"
+              className={`${ui.button} ${ui.secondaryButton}`}
+              onClick={() => setShowCreate(false)}
+            >
+              Cancel
             </button>
           </div>
         </form>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "0.5rem",
-          marginBottom: "1rem",
-          alignItems: "center",
-        }}
-      >
-        <input
-          className={styles.input}
-          style={{ maxWidth: "220px" }}
-          type="search"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Search key or title..."
-        />
-        <select
-          className={styles.input}
-          style={{ maxWidth: "150px" }}
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
+      {!showCreate && viewMode !== "dashboard" && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "0.5rem",
+            marginBottom: "1rem",
+            alignItems: "center",
           }}
         >
-          <option value="">All statuses</option>
-          {ISSUE_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.input}
-          style={{ maxWidth: "200px" }}
-          value={categoryFilter}
-          onChange={(e) => {
-            setCategoryFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All categories</option>
-          {ISSUE_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          <input
+            className={ui.input}
+            style={{ flex: "1 1 180px", maxWidth: "240px" }}
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search key or title..."
+          />
+          <select
+            className={ui.select}
+            style={{ flex: "0 1 150px", maxWidth: "160px" }}
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All statuses</option>
+            {ISSUE_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {formatStatusLabel(s)}
+              </option>
+            ))}
+          </select>
+          <select
+            className={ui.select}
+            style={{ flex: "0 1 190px", maxWidth: "200px" }}
+            value={categoryFilter}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All categories</option>
+            {ISSUE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
           <input
             type="checkbox"
@@ -630,8 +667,9 @@ export function IssuesPanel({
           <span>Show archived</span>
         </label>
       </div>
+      )}
 
-      {viewMode === "dashboard" && (
+      {!showCreate && viewMode === "dashboard" && (
         <div style={{ marginBottom: "1rem" }}>
           {summaryLoading || !summary ? (
             <p className={styles.muted}>Loading workspace summary...</p>
@@ -680,12 +718,48 @@ export function IssuesPanel({
                   borderRadius: "8px",
                 }}
               >
-                <div className={styles.muted}>By Status (Active)</div>
-                {ISSUE_STATUSES.map((s) => (
-                  <div key={s} style={{ fontSize: "0.9rem" }}>
-                    {s}: {summary.byStatus[s] ?? 0}
-                  </div>
-                ))}
+                <div className={styles.muted} style={{ marginBottom: "0.5rem" }}>
+                  By Status (Active)
+                </div>
+                <div style={{ display: "grid", gap: "0.45rem" }}>
+                  {ISSUE_STATUSES.map((s) => {
+                    const count = summary.byStatus[s] ?? 0;
+                    const pct =
+                      summary.activeIssueCount > 0
+                        ? Math.round((count / summary.activeIssueCount) * 100)
+                        : 0;
+                    return (
+                      <div key={s} style={{ fontSize: "0.85rem" }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            marginBottom: "2px",
+                          }}
+                        >
+                          <span>{formatStatusLabel(s)}</span>
+                          <span>{count}</span>
+                        </div>
+                        <div
+                          style={{
+                            height: "5px",
+                            borderRadius: "999px",
+                            background: "rgba(148, 163, 184, 0.18)",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${pct}%`,
+                              height: "100%",
+                              background: "#38bdf8",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
               <div
                 style={{
@@ -694,27 +768,56 @@ export function IssuesPanel({
                   borderRadius: "8px",
                 }}
               >
-                <div className={styles.muted}>By Priority (Active)</div>
-                {ISSUE_PRIORITIES.map((p) => (
-                  <div key={p} style={{ fontSize: "0.9rem" }}>
-                    {p}: {summary.byPriority[p] ?? 0}
-                  </div>
-                ))}
+                <div className={styles.muted} style={{ marginBottom: "0.5rem" }}>
+                  By Priority (Active)
+                </div>
+                <div style={{ display: "grid", gap: "0.45rem" }}>
+                  {ISSUE_PRIORITIES.map((p) => {
+                    const count = summary.byPriority[p] ?? 0;
+                    const pct =
+                      summary.activeIssueCount > 0
+                        ? Math.round((count / summary.activeIssueCount) * 100)
+                        : 0;
+                    return (
+                      <div key={p} style={{ fontSize: "0.85rem" }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            marginBottom: "2px",
+                          }}
+                        >
+                          <span>{p}</span>
+                          <span>{count}</span>
+                        </div>
+                        <div
+                          style={{
+                            height: "5px",
+                            borderRadius: "999px",
+                            background: "rgba(148, 163, 184, 0.18)",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${pct}%`,
+                              height: "100%",
+                              background: "#60a5fa",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {viewMode === "kanban" && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "0.75rem",
-            marginBottom: "1rem",
-          }}
-        >
+      {!showCreate && viewMode === "kanban" && (
+        <div className={ui.kanbanBoard} style={{ marginBottom: "1rem" }}>
           {ISSUE_STATUSES.map((colStatus) => {
             const colIssues = issues.filter(
               (i) => !i.archivedAt && i.status === colStatus,
@@ -738,9 +841,17 @@ export function IssuesPanel({
                 }}
               >
                 <h4 style={{ margin: "0 0 0.5rem" }}>
-                  {colStatus} ({colIssues.length})
+                  {formatStatusLabel(colStatus)} ({colIssues.length})
                 </h4>
                 <div style={{ display: "grid", gap: "0.5rem" }}>
+                  {colIssues.length === 0 && (
+                    <p
+                      className={styles.muted}
+                      style={{ fontSize: "0.85rem", margin: 0 }}
+                    >
+                      No issues
+                    </p>
+                  )}
                   {colIssues.map((item) => (
                     <div
                       key={item.id}
@@ -805,7 +916,7 @@ export function IssuesPanel({
         </div>
       )}
 
-      {viewMode === "list" && (loading ? (
+      {!showCreate && viewMode === "list" && (loading ? (
         <p className={styles.muted}>Loading issues...</p>
       ) : issues.length === 0 ? (
         <div className={ui.emptyState}>
@@ -845,15 +956,28 @@ export function IssuesPanel({
                 flexWrap: "wrap",
               }}
             >
-              <div>
+              <div style={{ minWidth: "160px", flex: "1 1 200px" }}>
                 <strong>{item.issueKey}</strong> — {item.title}
                 <div className={styles.muted} style={{ fontSize: "0.85rem" }}>
-                  {item.type} · {item.category} · {item.priority}
+                  {item.type} · {item.category}
                 </div>
               </div>
-              <span className={styles.badge}>
-                {item.archivedAt ? "ARCHIVED" : item.status}
-              </span>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span className={styles.badge}>
+                  {item.archivedAt ? "ARCHIVED" : item.status}
+                </span>
+                <span className={styles.badge}>{item.priority}</span>
+                <span className={styles.muted} style={{ fontSize: "0.8rem" }}>
+                  {item.assigneeId ? "Assigned" : "Unassigned"}
+                </span>
+              </div>
             </button>
           ))}
         </div>
