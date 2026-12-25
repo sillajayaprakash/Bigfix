@@ -817,3 +817,20 @@
     transform: translateX(0);
   }
 }
+
+.navItem {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.navItem > svg {
+  justify-self: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
