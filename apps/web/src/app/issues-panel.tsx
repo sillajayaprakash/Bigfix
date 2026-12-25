@@ -33,6 +33,32 @@ function formatStatusLabel(status: string): string {
   }
 }
 
+function statusBadgeClass(status: string): string {
+  switch (status) {
+    case "OPEN":
+      return `${ui.statusBadge} ${ui.badgeOpen}`;
+    case "IN_PROGRESS":
+      return `${ui.statusBadge} ${ui.badgeInProgress}`;
+    case "IN_REVIEW":
+      return `${ui.statusBadge} ${ui.badgeInReview}`;
+    case "DONE":
+      return `${ui.statusBadge} ${ui.badgeDone}`;
+    default:
+      return ui.statusBadge;
+  }
+}
+
+function priorityBadgeClass(priority: string): string {
+  switch (priority) {
+    case "CRITICAL":
+      return `${ui.statusBadge} ${ui.badgePriorityCritical}`;
+    case "HIGH":
+      return `${ui.statusBadge} ${ui.badgePriorityHigh}`;
+    default:
+      return ui.statusBadge;
+  }
+}
+
 interface IssueRecord {
   id: string;
   workspaceId: string;
@@ -889,7 +915,9 @@ export function IssuesPanel({
                           marginTop: "0.35rem",
                         }}
                       >
-                        <span className={styles.badge}>{item.priority}</span>
+                        <span className={priorityBadgeClass(item.priority)}>
+                          {item.priority}
+                        </span>
                         <span className={styles.badge}>{item.category}</span>
                         <span
                           className={styles.muted}
@@ -972,10 +1000,18 @@ export function IssuesPanel({
                   {item.type} · {item.category}
                 </div>
               </div>
-              <span className={styles.badge}>
+              <span
+                className={
+                  item.archivedAt
+                    ? ui.statusBadge
+                    : statusBadgeClass(item.status)
+                }
+              >
                 {item.archivedAt ? "Archived" : formatStatusLabel(item.status)}
               </span>
-              <span className={styles.badge}>{item.priority}</span>
+              <span className={priorityBadgeClass(item.priority)}>
+                {item.priority}
+              </span>
               <span className={styles.muted} style={{ fontSize: "0.8rem" }}>
                 {item.assigneeId ? "Assigned" : "Unassigned"}
               </span>
