@@ -683,4 +683,37 @@ describe("Phase 4 issues", () => {
       .expect(200);
     expect(noneRes.body.data.items).toEqual([]);
   });
+
+  it("generates an editable reproduction steps draft via free rules and returns 404 to non-members", async () => {
+    const admin = await createActor("repro-admin");
+    const outsider = await createActor("repro-outsider");
+    const { workspaceId, projectId } = await seedWorkspaceProject(
+      admin,
+      "Repro WS",
+      "ACTIVE",
+    );
+
+    await request(app)
+      .post(
+        `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/repro-draft`,
+      )
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", outsider.csrfToken)
+      .send({ title: "Crash on save" })
+      .expect(404);
+
+    const res = await request(app)
+      .post(
+        `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/repro-draft`,
+      )
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({ title: "Crash on save", description: "Clicking Save fails" })
+      .expect(200);
+
+    expect(res.body.data.source).toBe("rules");
+    expect(res.body.data.draft).toContain("Crash on save");
+  });
 });

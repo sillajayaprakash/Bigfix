@@ -529,6 +529,124 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
     },
   );
 
+  // POST /workspaces/:workspaceId/projects/:projectId/issues/repro-draft
+  router.post(
+    "/workspaces/:workspaceId/projects/:projectId/issues/repro-draft",
+    authenticate,
+    requireCsrf,
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(response);
+        if (!auth) {
+          sendError(response, 401, "UNAUTHORIZED", "Authentication required.");
+          return;
+        }
+        const workspaceId = parseObjectId(request.params.workspaceId);
+        const projectId = parseObjectId(request.params.projectId);
+        if (!workspaceId || !projectId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const membership = await memberships.findOne({
+          workspaceId,
+          userId: auth.user._id,
+        });
+        if (!membership) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const project = await projects.findOne({
+          _id: projectId,
+          workspaceId,
+        });
+        if (!project) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const body = (request.body ?? {}) as Record<string, unknown>;
+        const rawTitle =
+          typeof body.title === "string" ? body.title.trim() : "";
+        const rawDesc =
+          typeof body.description === "string" ? body.description.trim() : "";
+        if (rawTitle.length < 1 || rawTitle.length > 200 || rawDesc.length > 5000) {
+          sendError(
+            response,
+            400,
+            "VALIDATION_ERROR",
+            "Title (1-200 chars) and description (max 5000 chars) are required.",
+          );
+          return;
+        }
+
+        const apiKey = process.env.OPENAI_API_KEY?.trim();
+        const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+        if (apiKey) {
+          try {
+            const aiRes = await fetch(
+              "https://api.openai.com/v1/chat/completions",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${apiKey}`,
+                },
+                body: JSON.stringify({
+                  model,
+                  messages: [
+                    {
+                      role: "system",
+                      content:
+                        "Write concise plain-text numbered reproduction steps for a bug report.",
+                    },
+                    {
+                      role: "user",
+                      content: `Title: ${rawTitle}\nDescription: ${rawDesc || "None"}`,
+                    },
+                  ],
+                  max_tokens: 300,
+                }),
+              },
+            );
+            if (aiRes.ok) {
+              const aiBody = (await aiRes.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const content = aiBody.choices?.[0]?.message?.content?.trim();
+              if (content) {
+                response.status(200).json({
+                  success: true,
+                  message: "Reproduction draft generated.",
+                  data: { draft: content, source: "openai", model },
+                });
+                return;
+              }
+            }
+          } catch {
+            // Fall back to deterministic rules
+          }
+        }
+
+        const draft = [
+          `1. Open project ${project.key} in BugTrack.`,
+          `2. Reproduce: ${rawTitle}.`,
+          rawDesc
+            ? `3. Context: ${rawDesc.slice(0, 300)}`
+            : "3. Observe the unexpected behavior.",
+          "4. Compare actual result with expected behavior.",
+        ].join("\n");
+
+        response.status(200).json({
+          success: true,
+          message: "Reproduction draft generated.",
+          data: { draft, source: "rules" },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   // GET /workspaces/:workspaceId/projects/:projectId/issues/duplicates
   router.get(
     "/workspaces/:workspaceId/projects/:projectId/issues/duplicates",
