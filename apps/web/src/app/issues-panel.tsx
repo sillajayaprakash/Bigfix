@@ -881,10 +881,22 @@ export function IssuesPanel({
                         {item.issueKey}: {item.title}
                       </button>
                       <div
-                        className={styles.muted}
-                        style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
+                        style={{
+                          display: "flex",
+                          gap: "0.35rem",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          marginTop: "0.35rem",
+                        }}
                       >
-                        {item.priority} · {item.category}
+                        <span className={styles.badge}>{item.priority}</span>
+                        <span className={styles.badge}>{item.category}</span>
+                        <span
+                          className={styles.muted}
+                          style={{ fontSize: "0.75rem" }}
+                        >
+                          {item.assigneeId ? "Assigned" : "Unassigned"}
+                        </span>
                       </div>
                       {canWrite && (
                         <select

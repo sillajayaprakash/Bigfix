@@ -136,4 +136,67 @@ describe("IssuesPanel UI conformance", () => {
       expect(screen.getByText("Plain text body")).toBeInTheDocument();
     });
   });
+
+  it("renders Kanban columns with issue counts, card details, and empty column text", async () => {
+    const issue = {
+      id: "iss-1",
+      workspaceId: "ws-1",
+      projectId: "proj-1",
+      issueKey: "WEB-1",
+      title: "Fix login redirect",
+      description: "Plain text body",
+      type: "BUG",
+      category: "AUTH_ACCESS",
+      status: "OPEN",
+      priority: "HIGH",
+      severity: "MAJOR",
+      reporterId: "u-1",
+      assigneeId: null,
+      labels: [],
+      version: 1,
+      archivedAt: null,
+      createdAt: "2026-12-24T00:00:00.000Z",
+      updatedAt: "2026-12-24T00:00:00.000Z",
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "OK",
+            data: {
+              items: [issue],
+              pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    render(
+      <IssuesPanel
+        apiBaseUrl="http://127.0.0.1:4000"
+        csrfToken="csrf-1"
+        workspaceId="ws-1"
+        projectId="proj-1"
+        projectKey="WEB"
+        projectStatus="ACTIVE"
+        canWrite={true}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/WEB-1/)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Kanban" }));
+
+    expect(screen.getByText("Open (1)")).toBeInTheDocument();
+    expect(screen.getByText("In Progress (0)")).toBeInTheDocument();
+    expect(screen.getAllByText("No issues").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText("AUTH_ACCESS")).toBeInTheDocument();
+  });
 });
