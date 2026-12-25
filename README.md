@@ -100,3 +100,27 @@ corepack pnpm build
 
 **Create Issue Form**
 ![Create Issue Form](docs/screenshots/create-issue.png)
+
+**Workspace & Projects**
+![Workspace and Projects](docs/screenshots/workspace-projects.png)
+
+**All Issues**
+![All Issues](docs/screenshots/all-issues.png)
+
+**My Issues**
+![My Issues](docs/screenshots/my-issues.png)
+
+**Inbox**
+![Inbox](docs/screenshots/inbox.png)
+
+**Releases**
+![Releases](docs/screenshots/releases.png)
+
+**Members**
+![Members](docs/screenshots/members.png)
+
+**Invitations**
+![Invitations](docs/screenshots/invitations.png)
+
+**Account Settings**
+![Account Settings](docs/screenshots/account-settings.png)
