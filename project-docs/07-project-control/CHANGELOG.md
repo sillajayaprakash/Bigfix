@@ -2,6 +2,10 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-25 — Stage 4 Release History
+- Added release contracts, `ReleaseDocument`, `fixedInReleaseId` on `IssueDocument`, and workspace-scoped release routes (`releases/router.ts`, `releases.integration.test.ts`).
+- Added `Releases` sidebar section and `ReleasesPanel` (`releases-panel.tsx`, `releases-panel.test.tsx`) with create/release/discard controls for `ADMIN` and `PROJECT_MANAGER`.
+
 ## 2026-12-25 — Stage 3 Workspace-Wide List, Top Bar & Dashboard Chart
 - Added `GET /api/v1/workspaces/:workspaceId/dashboard/activity?days=14` (`7`/`14`/`30` days, non-member `404`, excludes archived issues/projects).
 - Added `All Issues` workspace-wide table (`all-issues-panel.tsx`), top-bar workspace search & `+ Create Issue` shortcut (`workspace-dashboard.tsx`), and 14-day SVG bar chart with text alternative (`issues-panel.tsx`).
