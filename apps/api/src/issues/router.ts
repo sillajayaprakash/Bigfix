@@ -529,6 +529,106 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
     },
   );
 
+  // GET /workspaces/:workspaceId/projects/:projectId/issues/duplicates
+  router.get(
+    "/workspaces/:workspaceId/projects/:projectId/issues/duplicates",
+    authenticate,
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(response);
+        if (!auth) {
+          sendError(response, 401, "UNAUTHORIZED", "Authentication required.");
+          return;
+        }
+        const workspaceId = parseObjectId(request.params.workspaceId);
+        const projectId = parseObjectId(request.params.projectId);
+        if (!workspaceId || !projectId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const membership = await memberships.findOne({
+          workspaceId,
+          userId: auth.user._id,
+        });
+        if (!membership) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const project = await projects.findOne({
+          _id: projectId,
+          workspaceId,
+        });
+        if (!project) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const rawQ =
+          typeof request.query.q === "string"
+            ? String(request.query.q).trim()
+            : "";
+        if (rawQ.length < 2 || rawQ.length > 200) {
+          response.status(200).json({
+            success: true,
+            message: "Possible duplicates loaded.",
+            data: { items: [] },
+          });
+          return;
+        }
+
+        const rawMatches = await issues
+          .find(
+            {
+              $text: { $search: rawQ },
+              workspaceId,
+              projectId,
+            },
+            {
+              projection: {
+                _id: 1,
+                issueKey: 1,
+                title: 1,
+                status: 1,
+                archivedAt: 1,
+                score: { $meta: "textScore" },
+              },
+            },
+          )
+          .sort({ score: { $meta: "textScore" } })
+          .limit(5)
+          .toArray();
+
+        const matches = (
+          rawMatches as unknown as Array<{
+            _id: ObjectId;
+            issueKey: string;
+            title: string;
+            status: string;
+            archivedAt: Date | null;
+            score: number;
+          }>
+        ).filter((m) => m.score >= 1.0);
+
+        response.status(200).json({
+          success: true,
+          message: "Possible duplicates loaded.",
+          data: {
+            items: matches.map((m) => ({
+              id: m._id.toHexString(),
+              issueKey: m.issueKey,
+              title: m.title,
+              status: m.status,
+              archivedAt: m.archivedAt ? m.archivedAt.toISOString() : null,
+              score: m.score,
+            })),
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   // GET /workspaces/:workspaceId/projects/:projectId/issues
   router.get(
     "/workspaces/:workspaceId/projects/:projectId/issues",

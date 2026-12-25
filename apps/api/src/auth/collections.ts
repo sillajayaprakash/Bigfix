@@ -340,6 +340,14 @@ export async function ensureCollaborationIndexes(db: Db): Promise<void> {
       { name: "notifications_user_workspace_read_created" },
     ),
   ]);
+  await db.collection("issues").createIndex(
+    { title: "text", description: "text" },
+    {
+      name: "issues_text_title_description",
+      weights: { title: 10, description: 3 },
+      default_language: "english",
+    },
+  );
 }
 
 export async function ensureAttachmentIndexes(db: Db): Promise<void> {

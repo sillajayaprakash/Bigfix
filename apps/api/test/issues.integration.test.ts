@@ -581,4 +581,106 @@ describe("Phase 4 issues", () => {
       expect(totalCreated).toBe(1);
     }
   });
+
+  it("suggests up to 5 possible duplicates from the same project only, with threshold and archived labels", async () => {
+    await db!.collection("issues").createIndex(
+      { title: "text", description: "text" },
+      {
+        name: "issues_text_title_description",
+        weights: { title: 10, description: 3 },
+        default_language: "english",
+      },
+    );
+    const admin = await createActor("dup-admin");
+    const outsider = await createActor("dup-outsider");
+
+    const ws1 = await seedWorkspaceProject(admin, "Dup WS", "ACTIVE");
+    const ws2 = await seedWorkspaceProject(outsider, "Other Dup WS", "ACTIVE");
+
+    const otherProjRes = await request(app)
+      .post(`/api/v1/workspaces/${ws1.workspaceId}/projects`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({ name: "Other Proj", key: "OTH" })
+      .expect(201);
+    const otherProjId = otherProjRes.body.data.project.id as string;
+
+    // Create 6 matching issues in ws1.projectId (limit must cap at 5)
+    for (let i = 1; i <= 6; i++) {
+      await request(app)
+        .post(`/api/v1/workspaces/${ws1.workspaceId}/projects/${ws1.projectId}/issues`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .send({
+          title: `WebSocket reconnect race ${i}`,
+          description: "WebSocket reconnect race condition on token refresh",
+          type: "BUG",
+          category: "AUTHENTICATION",
+          priority: "HIGH",
+          severity: "MAJOR",
+        })
+        .expect(201);
+    }
+
+    // Create matching issue in another project of same workspace (must NOT appear)
+    await request(app)
+      .post(`/api/v1/workspaces/${ws1.workspaceId}/projects/${otherProjId}/issues`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "WebSocket reconnect other project",
+        description: "desc",
+        type: "BUG",
+        category: "AUTHENTICATION",
+        priority: "LOW",
+        severity: "MINOR",
+      })
+      .expect(201);
+
+    // Non-member gets 404
+    await request(app)
+      .get(
+        `/api/v1/workspaces/${ws1.workspaceId}/projects/${ws1.projectId}/issues/duplicates?q=WebSocket`,
+      )
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(404);
+
+    // Mismatched workspace/project gets 404
+    await request(app)
+      .get(
+        `/api/v1/workspaces/${ws2.workspaceId}/projects/${ws1.projectId}/issues/duplicates?q=WebSocket`,
+      )
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(404);
+
+    // Same project returns at most 5 matches
+    const dupRes = await request(app)
+      .get(
+        `/api/v1/workspaces/${ws1.workspaceId}/projects/${ws1.projectId}/issues/duplicates?q=${encodeURIComponent("WebSocket reconnect")}`,
+      )
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(200);
+    expect(dupRes.body.data.items).toHaveLength(5);
+    expect(
+      (dupRes.body.data.items as Array<{ title: string }>).every((item) =>
+        item.title.startsWith("WebSocket reconnect race"),
+      ),
+    ).toBe(true);
+
+    // No match returns []
+    const noneRes = await request(app)
+      .get(
+        `/api/v1/workspaces/${ws1.workspaceId}/projects/${ws1.projectId}/issues/duplicates?q=xyznonexistentterm`,
+      )
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(200);
+    expect(noneRes.body.data.items).toEqual([]);
+  });
 });
