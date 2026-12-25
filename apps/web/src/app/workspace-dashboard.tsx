@@ -9,7 +9,9 @@ import {
 import { useEffect, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
 import { AccountSettingsPanel } from "./account-settings-panel";
+import { InboxPanel } from "./inbox-panel";
 import { MembersPanel } from "./members-panel";
+import { MyIssuesPanel } from "./my-issues-panel";
 import { NotificationsBell } from "./notifications-bell";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
@@ -263,7 +265,7 @@ export default function WorkspaceDashboard({
   const [projectPageCount, setProjectPageCount] = useState(0);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [activeSection, setActiveSection] = useState<
-    "projects" | "members" | "invitations" | "settings"
+    "projects" | "my-issues" | "inbox" | "members" | "invitations" | "settings"
   >("projects");
   const [pendingInviteCount, setPendingInviteCount] = useState(0);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
@@ -701,6 +703,33 @@ export default function WorkspaceDashboard({
           </button>
           <button
             className={`${styles.navItem} ${
+              activeSection === "my-issues" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("my-issues")}
+          >
+            My Issues
+          </button>
+          <button
+            className={`${styles.navItem} ${
+              activeSection === "inbox" ? styles.navItemActive : ""
+            }`}
+            type="button"
+            onClick={() => setActiveSection("inbox")}
+          >
+            <span>Inbox</span>
+            {unreadNotificationCount + pendingInviteCount > 0 && (
+              <span
+                className={ui.statusBadge}
+                style={{ marginLeft: "auto" }}
+                aria-label={`${unreadNotificationCount + pendingInviteCount} inbox items`}
+              >
+                {unreadNotificationCount + pendingInviteCount}
+              </span>
+            )}
+          </button>
+          <button
+            className={`${styles.navItem} ${
               activeSection === "members" ? styles.navItemActive : ""
             }`}
             type="button"
@@ -887,6 +916,37 @@ export default function WorkspaceDashboard({
             <p className={styles.loadingState} role="status">
               Loading workspace…
             </p>
+          )}
+
+          {activeSection === "inbox" && (
+            <InboxPanel
+              apiBaseUrl={API_ORIGIN}
+              csrfToken={csrfToken}
+              onMembershipChanged={() => window.location.reload()}
+              onUnreadCountChange={setUnreadNotificationCount}
+              onInboxCountChange={setPendingInviteCount}
+              onOpenIssue={(projectId) => {
+                const target = projects.find((p) => p.id === projectId);
+                if (target) {
+                  setSelectedProject(target);
+                  setActiveSection("projects");
+                }
+              }}
+            />
+          )}
+
+          {activeSection === "my-issues" && (
+            <MyIssuesPanel
+              apiBaseUrl={API_ORIGIN}
+              workspaceId={workspace?.id ?? null}
+              onOpenProject={(projectId) => {
+                const target = projects.find((p) => p.id === projectId);
+                if (target) {
+                  setSelectedProject(target);
+                  setActiveSection("projects");
+                }
+              }}
+            />
           )}
 
           {activeSection === "invitations" && (
