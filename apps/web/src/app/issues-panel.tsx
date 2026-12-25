@@ -932,52 +932,41 @@ export function IssuesPanel({
           )}
         </div>
       ) : (
-        <div style={{ display: "grid", gap: "0.5rem" }}>
+        <div style={{ display: "grid", gap: "0.4rem" }}>
+          <div className={ui.issueTableHeader} aria-hidden="true">
+            <span>Key</span>
+            <span>Title</span>
+            <span>Status</span>
+            <span>Priority</span>
+            <span>Assignee</span>
+          </div>
           {issues.map((item) => (
             <button
               key={item.id}
               type="button"
+              className={ui.issueTableRow}
               onClick={() => void openIssueDetail(item.id)}
               style={{
-                textAlign: "left",
-                padding: "0.75rem 1rem",
-                borderRadius: "8px",
                 border:
                   selectedIssue?.id === item.id
                     ? "1px solid var(--accent, #6366f1)"
                     : "1px solid var(--border, #2a2f3a)",
-                background: "transparent",
-                color: "inherit",
-                cursor: "pointer",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "0.75rem",
-                flexWrap: "wrap",
               }}
             >
-              <div style={{ minWidth: "160px", flex: "1 1 200px" }}>
-                <strong>{item.issueKey}</strong> — {item.title}
-                <div className={styles.muted} style={{ fontSize: "0.85rem" }}>
+              <strong>{item.issueKey}</strong>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 500 }}>{item.title}</div>
+                <div className={styles.muted} style={{ fontSize: "0.8rem" }}>
                   {item.type} · {item.category}
                 </div>
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: "0.5rem",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <span className={styles.badge}>
-                  {item.archivedAt ? "ARCHIVED" : item.status}
-                </span>
-                <span className={styles.badge}>{item.priority}</span>
-                <span className={styles.muted} style={{ fontSize: "0.8rem" }}>
-                  {item.assigneeId ? "Assigned" : "Unassigned"}
-                </span>
-              </div>
+              <span className={styles.badge}>
+                {item.archivedAt ? "Archived" : formatStatusLabel(item.status)}
+              </span>
+              <span className={styles.badge}>{item.priority}</span>
+              <span className={styles.muted} style={{ fontSize: "0.8rem" }}>
+                {item.assigneeId ? "Assigned" : "Unassigned"}
+              </span>
             </button>
           ))}
         </div>
