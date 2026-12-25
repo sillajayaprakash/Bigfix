@@ -687,12 +687,22 @@ export default function WorkspaceDashboard({
         }`}
         aria-label="Workspace navigation"
       >
-        <a className={styles.brand} href="/" aria-label="BugTrack home">
-          <span className={styles.brandMark} aria-hidden="true">
-            B
-          </span>
-          <span>BugTrack</span>
-        </a>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+          <a className={styles.brand} href="/" aria-label="BugTrack home">
+            <span className={styles.brandMark} aria-hidden="true">
+              B
+            </span>
+            <span>BugTrack</span>
+          </a>
+          <button
+            type="button"
+            className={styles.mobileDrawerClose}
+            aria-label="Close navigation menu"
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            ×
+          </button>
+        </div>
         <div className={styles.sidebarSection}>
           <div className={styles.sidebarHeading}>
             <span>Workspaces</span>
@@ -921,13 +931,28 @@ export default function WorkspaceDashboard({
 
       <section className={styles.mainContent}>
         <header className={styles.topbar}>
-          <div>
-            <p className={styles.eyebrow}>BUGTRACK · WORKSPACES</p>
-            <div className={styles.topbarTitleRow}>
-              <h1>{workspace?.name ?? "Your workspaces"}</h1>
-              {workspace && (
-                <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
-              )}
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
+            <button
+              type="button"
+              className={styles.mobileMenuButton}
+              aria-label="Open navigation menu"
+              aria-expanded={isMobileMenuOpen}
+              onClick={() => setIsMobileMenuOpen(true)}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div>
+              <p className={styles.eyebrow}>BUGTRACK · WORKSPACES</p>
+              <div className={styles.topbarTitleRow}>
+                <h1>{workspace?.name ?? "Your workspaces"}</h1>
+                {workspace && (
+                  <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
+                )}
+              </div>
             </div>
           </div>
           {workspace && (
