@@ -6,7 +6,7 @@ import {
   updateProjectSchema,
   updateWorkspaceSchema,
 } from "@bugtrack/contracts";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { IssuesPanel } from "./issues-panel";
 import { AccountSettingsPanel } from "./account-settings-panel";
 import { AllIssuesPanel } from "./all-issues-panel";
@@ -308,6 +308,31 @@ export default function WorkspaceDashboard({
   }
   const [pendingInviteCount, setPendingInviteCount] = useState(0);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setProfileMenuOpen(false);
+      }
+    }
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [profileMenuOpen]);
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
   const [isLoadingProject, setIsLoadingProject] = useState(false);
@@ -845,38 +870,52 @@ export default function WorkspaceDashboard({
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <div className={styles.userIdentity}>
-            <span className={styles.avatar} aria-hidden="true">
-              {user.name.slice(0, 1).toUpperCase()}
-            </span>
-            <span className={styles.userText}>
-              <strong>{user.name}</strong>
-              <span>{user.email}</span>
-            </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <NotificationsBell
-              apiBaseUrl={API_ORIGIN}
-              csrfToken={csrfToken}
-              workspaceId={selectedWorkspaceId}
-              onUnreadCountChange={setUnreadNotificationCount}
-            />
-            {unreadNotificationCount > 0 && (
-              <span
-                className={ui.statusBadge}
-                aria-label={`${unreadNotificationCount} unread notifications`}
-              >
-                {unreadNotificationCount}
-              </span>
+          <div ref={profileMenuRef} className={styles.profileMenuWrapper}>
+            {profileMenuOpen && (
+              <div className={styles.profileMenu} role="menu" aria-label="Account menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.profileMenuItem}
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    selectSection("settings");
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                  <span>Account settings</span>
+                </button>
+                <hr className={styles.profileMenuDivider} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.profileMenuItem}
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    onLogout();
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                  <span>Sign out</span>
+                </button>
+              </div>
             )}
+            <button
+              type="button"
+              className={styles.profileCardButton}
+              aria-haspopup="menu"
+              aria-expanded={profileMenuOpen}
+              onClick={() => setProfileMenuOpen((prev) => !prev)}
+            >
+              <span className={styles.avatar} aria-hidden="true">
+                {user.name.slice(0, 1).toUpperCase()}
+              </span>
+              <span className={styles.userText}>
+                <strong>{user.name}</strong>
+                <span>{user.email}</span>
+              </span>
+            </button>
           </div>
-          <button
-            className={styles.secondaryButton}
-            type="button"
-            onClick={onLogout}
-          >
-            Sign out
-          </button>
         </div>
       </aside>
 
@@ -884,7 +923,12 @@ export default function WorkspaceDashboard({
         <header className={styles.topbar}>
           <div>
             <p className={styles.eyebrow}>BUGTRACK · WORKSPACES</p>
-            <h1>{workspace?.name ?? "Your workspaces"}</h1>
+            <div className={styles.topbarTitleRow}>
+              <h1>{workspace?.name ?? "Your workspaces"}</h1>
+              {workspace && (
+                <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
+              )}
+            </div>
           </div>
           {workspace && (
             <div className={styles.topbarMeta}>
@@ -912,7 +956,12 @@ export default function WorkspaceDashboard({
                   <span aria-hidden="true">+</span> Create Issue
                 </button>
               )}
-              <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
+              <NotificationsBell
+                apiBaseUrl={API_ORIGIN}
+                csrfToken={csrfToken}
+                workspaceId={selectedWorkspaceId}
+                onUnreadCountChange={setUnreadNotificationCount}
+              />
             </div>
           )}
         </header>

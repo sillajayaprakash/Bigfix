@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import styles from "./workspace-dashboard.module.css";
 
@@ -29,6 +29,30 @@ export function NotificationsBell({
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRecord[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [open]);
 
   const loadNotifications = useCallback(async () => {
     if (!workspaceId) return;
@@ -84,11 +108,12 @@ export function NotificationsBell({
   if (!workspaceId) return null;
 
   return (
-    <div style={{ position: "relative" }}>
+    <div ref={containerRef} style={{ position: "relative" }}>
       <button
         type="button"
         className={styles.secondaryButton}
         aria-label={`Notifications (${unreadCount} unread)`}
+        aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
       >
@@ -117,7 +142,7 @@ export function NotificationsBell({
             right: 0,
             top: "100%",
             marginTop: "0.4rem",
-            width: "min(320px, 90vw)",
+            width: "min(320px, calc(100vw - 2rem))",
             padding: "0.75rem",
             background: "var(--bg-panel, #161922)",
             border: "1px solid var(--border, #2a2f3a)",

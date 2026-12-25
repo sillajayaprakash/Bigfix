@@ -281,4 +281,40 @@ describe("WorkspaceDashboard (user with no workspaces)", () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  it("opens profile card menu with Account settings and Sign out, and closes on Escape", async () => {
+    const onLogout = vi.fn();
+    render(
+      <WorkspaceDashboard
+        user={mockUser}
+        csrfToken="csrf-123"
+        onLogout={onLogout}
+      />,
+    );
+
+    const profileBtn = await screen.findByRole("button", {
+      name: /Dev User/i,
+    });
+    expect(profileBtn).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(profileBtn);
+    expect(profileBtn).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("menu", { name: "Account menu" });
+    expect(menu).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: /Account settings/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: /Sign out/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.queryByRole("menu", { name: "Account menu" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(profileBtn);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Sign out/i }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
 });
