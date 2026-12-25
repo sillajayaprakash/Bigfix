@@ -71,9 +71,12 @@ describe("WorkspaceDashboard (user with no workspaces)", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Create your first workspace")).toBeInTheDocument();
+      expect(
+        screen.getByLabelText("1 pending invitations"),
+      ).toHaveTextContent("1");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Invitations" }));
+    fireEvent.click(screen.getByRole("button", { name: /Invitations/i }));
     await waitFor(() => {
       expect(screen.getByText("Your Pending Invitations")).toBeInTheDocument();
       expect(screen.getByText("Acme Corp")).toBeInTheDocument();
@@ -170,9 +173,12 @@ describe("WorkspaceDashboard (user with no workspaces)", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Create your first workspace")).toBeInTheDocument();
+      expect(
+        screen.getByLabelText("1 pending invitations"),
+      ).toHaveTextContent("1");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Invitations" }));
+    fireEvent.click(screen.getByRole("button", { name: /Invitations/i }));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Accept" })).toBeInTheDocument();
     });

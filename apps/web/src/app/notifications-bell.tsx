@@ -17,12 +17,14 @@ interface NotificationsBellProps {
   apiBaseUrl: string;
   csrfToken: string | null;
   workspaceId: string | null;
+  onUnreadCountChange?: (count: number) => void;
 }
 
 export function NotificationsBell({
   apiBaseUrl,
   csrfToken,
   workspaceId,
+  onUnreadCountChange,
 }: NotificationsBellProps) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRecord[]>([]);
@@ -39,6 +41,7 @@ export function NotificationsBell({
       if (res.ok && body.success) {
         setItems(body.data.items);
         setUnreadCount(body.data.unreadCount);
+        onUnreadCountChange?.(body.data.unreadCount);
       }
     } catch {
       // Ignore transient error

@@ -265,6 +265,8 @@ export default function WorkspaceDashboard({
   const [activeSection, setActiveSection] = useState<
     "projects" | "members" | "invitations" | "settings"
   >("projects");
+  const [pendingInviteCount, setPendingInviteCount] = useState(0);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
   const [isLoadingProject, setIsLoadingProject] = useState(false);
@@ -284,6 +286,21 @@ export default function WorkspaceDashboard({
   const [editWorkspaceDescription, setEditWorkspaceDescription] = useState("");
   const [editProjectName, setEditProjectName] = useState("");
   const [editProjectDescription, setEditProjectDescription] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void callApi("/invitations/inbox", csrfToken, { method: "GET" })
+      .then((data) => {
+        if (!active || !isRecord(data) || !Array.isArray(data.items)) return;
+        setPendingInviteCount(data.items.length);
+      })
+      .catch(() => {
+        // Ignore transient inbox count error
+      });
+    return () => {
+      active = false;
+    };
+  }, [csrfToken]);
 
   useEffect(() => {
     let active = true;
@@ -680,12 +697,7 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => setActiveSection("projects")}
           >
-            <span>Projects</span>
-            {projects.length > 0 && (
-              <span className={ui.statusBadge} style={{ marginLeft: "auto" }}>
-                {projects.length}
-              </span>
-            )}
+            Projects
           </button>
           <button
             className={`${styles.navItem} ${
@@ -703,7 +715,16 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => setActiveSection("invitations")}
           >
-            Invitations
+            <span>Invitations</span>
+            {pendingInviteCount > 0 && (
+              <span
+                className={ui.statusBadge}
+                style={{ marginLeft: "auto" }}
+                aria-label={`${pendingInviteCount} pending invitations`}
+              >
+                {pendingInviteCount}
+              </span>
+            )}
           </button>
           <button
             className={`${styles.navItem} ${
@@ -726,11 +747,22 @@ export default function WorkspaceDashboard({
               <span>{user.email}</span>
             </span>
           </div>
-          <NotificationsBell
-            apiBaseUrl={API_ORIGIN}
-            csrfToken={csrfToken}
-            workspaceId={selectedWorkspaceId}
-          />
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <NotificationsBell
+              apiBaseUrl={API_ORIGIN}
+              csrfToken={csrfToken}
+              workspaceId={selectedWorkspaceId}
+              onUnreadCountChange={setUnreadNotificationCount}
+            />
+            {unreadNotificationCount > 0 && (
+              <span
+                className={ui.statusBadge}
+                aria-label={`${unreadNotificationCount} unread notifications`}
+              >
+                {unreadNotificationCount}
+              </span>
+            )}
+          </div>
           <button
             className={styles.secondaryButton}
             type="button"
