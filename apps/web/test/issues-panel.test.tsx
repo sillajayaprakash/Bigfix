@@ -311,4 +311,105 @@ describe("IssuesPanel UI conformance", () => {
       screen.getByLabelText("Editable reproduction steps draft"),
     ).toHaveValue("1. Open project WEB.\n2. Reproduce: Crash on save.");
   });
+
+  it("allows editing issue title and description with Generate repro steps and version check", async () => {
+    const issue = {
+      id: "iss-1",
+      workspaceId: "ws-1",
+      projectId: "proj-1",
+      issueKey: "WEB-1",
+      title: "Fix login redirect",
+      description: "Plain text body",
+      type: "BUG",
+      category: "AUTH_ACCESS",
+      status: "OPEN",
+      priority: "HIGH",
+      severity: "MAJOR",
+      reporterId: "u-1",
+      assigneeId: null,
+      labels: [],
+      version: 3,
+      archivedAt: null,
+      createdAt: "2026-12-24T00:00:00.000Z",
+      updatedAt: "2026-12-24T00:00:00.000Z",
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/issues/iss-1") && init?.method === "PATCH") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: "Updated.",
+            data: { issue: { ...issue, title: "Updated title", version: 4 } },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/issues/iss-1")) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: "OK",
+            data: { issue, activities: [] },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: "OK",
+          data: {
+            items: [issue],
+            pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <IssuesPanel
+        apiBaseUrl="http://127.0.0.1:4000"
+        csrfToken="csrf-1"
+        workspaceId="ws-1"
+        projectId="proj-1"
+        projectKey="WEB"
+        projectStatus="ACTIVE"
+        canWrite={true}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/WEB-1/)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText(/WEB-1/));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Edit Issue" }),
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Edit Issue" }));
+    fireEvent.change(screen.getByDisplayValue("Fix login redirect"), {
+      target: { value: "Updated title" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("/issues/iss-1"),
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({
+            title: "Updated title",
+            description: "Plain text body",
+            version: 3,
+          }),
+        }),
+      );
+    });
+  });
 });

@@ -152,6 +152,13 @@ export function IssuesPanel({
     null,
   );
   const [reproLoading, setReproLoading] = useState(false);
+  const [editingDetail, setEditingDetail] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editReproDraft, setEditReproDraft] = useState("");
+  const [editReproSource, setEditReproSource] = useState<
+    "openai" | "rules" | null
+  >(null);
 
   const [selectedIssue, setSelectedIssue] = useState<IssueRecord | null>(null);
   const [activities, setActivities] = useState<IssueActivityRecord[]>([]);
@@ -274,6 +281,82 @@ export function IssuesPanel({
       }
       setReproDraft(body.data.draft);
       setReproSource(body.data.source === "openai" ? "openai" : "rules");
+    } catch {
+      setError("Network error while generating reproduction steps.");
+    } finally {
+      setReproLoading(false);
+    }
+  }
+
+  async function handleSaveDetail(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedIssue) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${selectedIssue.id}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            title: editTitle,
+            description: editDescription,
+            version: selectedIssue.version,
+          }),
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.error?.message || body.message || "Failed to update issue.");
+        return;
+      }
+      setEditingDetail(false);
+      setEditReproDraft("");
+      setEditReproSource(null);
+      await openIssueDetail(selectedIssue.id);
+      await loadIssues();
+    } catch {
+      setError("Network error while updating issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGenerateEditRepro() {
+    if (!editTitle.trim()) {
+      setError("Enter a title before generating reproduction steps.");
+      return;
+    }
+    setReproLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/repro-draft`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            title: editTitle,
+            description: editDescription,
+          }),
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.error?.message || body.message || "Failed to generate reproduction steps.");
+        return;
+      }
+      setEditReproDraft(body.data.draft);
+      setEditReproSource(body.data.source === "openai" ? "openai" : "rules");
     } catch {
       setError("Network error while generating reproduction steps.");
     } finally {
@@ -1263,17 +1346,140 @@ export function IssuesPanel({
               </p>
             </div>
             {canWrite && !selectedIssue.archivedAt && (
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={submitting}
-                onClick={() => void handleArchiveIssue()}
-              >
-                Archive Issue
-              </button>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => {
+                    setEditTitle(selectedIssue.title);
+                    setEditDescription(selectedIssue.description);
+                    setEditReproDraft("");
+                    setEditReproSource(null);
+                    setEditingDetail((prev) => !prev);
+                  }}
+                >
+                  {editingDetail ? "Cancel Edit" : "Edit Issue"}
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  disabled={submitting}
+                  onClick={() => void handleArchiveIssue()}
+                >
+                  Archive Issue
+                </button>
+              </div>
             )}
           </div>
 
+          {editingDetail && (
+            <form
+              onSubmit={handleSaveDetail}
+              style={{
+                display: "grid",
+                gap: "0.75rem",
+                marginTop: "0.75rem",
+                padding: "0.9rem",
+                border: "1px solid var(--border, #2a2f3a)",
+                borderRadius: "8px",
+              }}
+            >
+              <label className={ui.field}>
+                <span className={ui.label}>Title *</span>
+                <input
+                  className={ui.input}
+                  type="text"
+                  required
+                  maxLength={200}
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                />
+              </label>
+              <label className={ui.field}>
+                <span className={ui.label}>Description</span>
+                <textarea
+                  className={ui.textarea}
+                  rows={4}
+                  maxLength={5000}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                />
+              </label>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className={`${ui.button} ${ui.secondaryButton}`}
+                  disabled={reproLoading}
+                  onClick={() => void handleGenerateEditRepro()}
+                >
+                  {reproLoading ? "Generating..." : "Generate repro steps"}
+                </button>
+                <button
+                  type="submit"
+                  className={`${ui.button} ${ui.primaryButton}`}
+                  disabled={submitting}
+                >
+                  {submitting ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+              {editReproDraft && (
+                <div
+                  style={{
+                    padding: "0.75rem",
+                    border: "1px dashed var(--border, #2a2f3a)",
+                    borderRadius: "8px",
+                    display: "grid",
+                    gap: "0.5rem",
+                  }}
+                >
+                  <div className={styles.muted} style={{ fontSize: "0.8rem" }}>
+                    Reproduction steps draft (
+                    {editReproSource === "openai"
+                      ? "Generated by OpenAI"
+                      : "Generated by free rules"}
+                    )
+                  </div>
+                  <textarea
+                    className={ui.textarea}
+                    aria-label="Editable edit reproduction steps draft"
+                    value={editReproDraft}
+                    onChange={(e) => setEditReproDraft(e.target.value)}
+                  />
+                  <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className={`${ui.button} ${ui.primaryButton}`}
+                      onClick={() => {
+                        if (
+                          editDescription.trim() &&
+                          !window.confirm(
+                            "Replace existing description with draft?",
+                          )
+                        ) {
+                          return;
+                        }
+                        setEditDescription(editReproDraft);
+                        setEditReproDraft("");
+                        setEditReproSource(null);
+                      }}
+                    >
+                      Apply to Description
+                    </button>
+                    <button
+                      type="button"
+                      className={`${ui.button} ${ui.secondaryButton}`}
+                      onClick={() => {
+                        setEditReproDraft("");
+                        setEditReproSource(null);
+                      }}
+                    >
+                      Discard Draft
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+          )}
           <div className={ui.detailGrid}>
             <div style={{ minWidth: 0 }}>
               <p style={{ whiteSpace: "pre-wrap", marginTop: 0 }}>
