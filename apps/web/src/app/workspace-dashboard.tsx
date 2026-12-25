@@ -749,7 +749,8 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("projects")}
           >
-            Projects
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+            <span>Projects</span>
           </button>
           <button
             className={`${styles.navItem} ${
@@ -758,7 +759,8 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("all-issues")}
           >
-            All Issues
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="3" cy="6" r="1" /><circle cx="3" cy="12" r="1" /><circle cx="3" cy="18" r="1" /></svg>
+            <span>All Issues</span>
           </button>
           <button
             className={`${styles.navItem} ${
@@ -767,7 +769,8 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("my-issues")}
           >
-            My Issues
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+            <span>My Issues</span>
           </button>
           <button
             className={`${styles.navItem} ${
@@ -776,6 +779,7 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("inbox")}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>
             <span>Inbox</span>
             {unreadNotificationCount + pendingInviteCount > 0 && (
               <span
@@ -794,7 +798,8 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("releases")}
           >
-            Releases
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+            <span>Releases</span>
           </button>
           <button
             className={`${styles.navItem} ${
@@ -803,7 +808,8 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("members")}
           >
-            Members
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+            <span>Members</span>
           </button>
           <button
             className={`${styles.navItem} ${
@@ -812,6 +818,7 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("invitations")}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
             <span>Invitations</span>
             {pendingInviteCount > 0 && (
               <span
@@ -830,7 +837,8 @@ export default function WorkspaceDashboard({
             type="button"
             onClick={() => selectSection("settings")}
           >
-            Account settings
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+            <span>Account settings</span>
           </button>
         </nav>
 
@@ -907,7 +915,6 @@ export default function WorkspaceDashboard({
                 </button>
               )}
               <span className={styles.roleBadge}>{roleLabel(workspace.role)}</span>
-              <span className={styles.slugText}>{workspace.slug}</span>
             </div>
           )}
         </header>
