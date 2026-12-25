@@ -188,7 +188,12 @@ export function InboxPanel({
           marginBottom: "1rem",
         }}
       >
-        <h3 style={{ margin: 0 }}>Inbox</h3>
+        <div>
+          <h3 style={{ margin: 0 }}>Inbox</h3>
+          <p className={styles.muted} style={{ margin: "0.2rem 0 0" }}>
+            Stay up to date with notifications and workspace invitations.
+          </p>
+        </div>
         {notifications.some((n) => !n.readAt) && (
           <button
             type="button"

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
+import { formatPriorityLabel, formatStatusLabel } from "./format-labels";
 
 interface WorkspaceIssueItem {
   id: string;
@@ -99,7 +100,12 @@ export function AllIssuesPanel({
           marginBottom: "1rem",
         }}
       >
-        <h3 style={{ margin: 0 }}>All Issues</h3>
+        <div>
+          <h3 style={{ margin: 0 }}>All Issues</h3>
+          <p className={styles.muted} style={{ margin: "0.2rem 0 0" }}>
+            Browse and search issues across all active projects in this workspace.
+          </p>
+        </div>
         <input
           className={ui.input}
           style={{ maxWidth: "260px" }}
@@ -145,8 +151,8 @@ export function AllIssuesPanel({
             >
               <strong>{item.issueKey}</strong>
               <span style={{ fontWeight: 500 }}>{item.title}</span>
-              <span className={ui.statusBadge}>{item.status}</span>
-              <span className={ui.statusBadge}>{item.priority}</span>
+              <span className={ui.statusBadge}>{formatStatusLabel(item.status)}</span>
+              <span className={ui.statusBadge}>{formatPriorityLabel(item.priority)}</span>
               <span className={styles.muted} style={{ fontSize: "0.8rem" }}>
                 {item.assigneeName ?? "Unassigned"}
               </span>

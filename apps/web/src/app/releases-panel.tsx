@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
+import { formatReleaseStatusLabel } from "./format-labels";
 
 interface ReleaseItem {
   id: string;
@@ -191,7 +192,12 @@ export function ReleasesPanel({
           marginBottom: "1rem",
         }}
       >
-        <h3 style={{ margin: 0 }}>Releases</h3>
+        <div>
+          <h3 style={{ margin: 0 }}>Releases</h3>
+          <p className={styles.muted} style={{ margin: "0.2rem 0 0" }}>
+            Plan draft releases, link fixed issues, and publish release notes.
+          </p>
+        </div>
         {canManageReleases && !showCreate && (
           <button
             type="button"
@@ -290,6 +296,15 @@ export function ReleasesPanel({
       ) : releases.length === 0 ? (
         <div className={ui.emptyState}>
           <p style={{ margin: 0 }}>No releases yet</p>
+          {canManageReleases && (
+            <button
+              type="button"
+              className={`${ui.button} ${ui.primaryButton}`}
+              onClick={() => setShowCreate(true)}
+            >
+              + New Release
+            </button>
+          )}
         </div>
       ) : (
         <div style={{ display: "grid", gap: "0.5rem" }}>
@@ -303,7 +318,9 @@ export function ReleasesPanel({
             >
               <strong>{rel.version}</strong>
               <span style={{ fontWeight: 500 }}>{rel.name}</span>
-              <span className={ui.statusBadge}>{rel.status}</span>
+              <span className={ui.statusBadge}>
+                {formatReleaseStatusLabel(rel.status)}
+              </span>
             </button>
           ))}
         </div>

@@ -173,7 +173,7 @@ describe("MyIssuesPanel", () => {
       expect(screen.getByText("WEB-2")).toBeInTheDocument();
     });
     expect(screen.getByText("Total assigned")).toBeInTheDocument();
-    expect(screen.getByText("In progress")).toBeInTheDocument();
+    expect(screen.getAllByText("In progress").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "@bugtrack/contracts";
 import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
+import { formatRoleLabel } from "./format-labels";
 
 interface MemberRecord {
   id: string;
@@ -320,9 +321,16 @@ export function MembersPanel({
 
   return (
     <section className={styles.panel} style={{ marginTop: "1.5rem" }}>
-      <h3 style={{ marginTop: 0 }}>
-        {view === "invitations" ? "Invitations" : "Members"}
-      </h3>
+      <div style={{ marginBottom: "1rem" }}>
+        <h3 style={{ margin: 0 }}>
+          {view === "invitations" ? "Invitations" : "Members"}
+        </h3>
+        <p className={styles.muted} style={{ margin: "0.2rem 0 0" }}>
+          {view === "invitations"
+            ? "Accept or decline pending workspace invitations."
+            : "Invite teammates and manage workspace roles."}
+        </p>
+      </div>
       {error && (
         <div className={styles.errorBanner} role="alert">
           {error}
@@ -427,7 +435,7 @@ export function MembersPanel({
                 >
                   {INVITABLE_ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {r}
+                      {formatRoleLabel(r)}
                     </option>
                   ))}
                 </select>
@@ -531,12 +539,14 @@ export function MembersPanel({
                       >
                         {ASSIGNABLE_ROLES.map((r) => (
                           <option key={r} value={r}>
-                            {r}
+                            {formatRoleLabel(r)}
                           </option>
                         ))}
                       </select>
                     ) : (
-                      <span className={styles.badge}>{m.role}</span>
+                      <span className={styles.badge}>
+                        {formatRoleLabel(m.role)}
+                      </span>
                     )}
                     {(isAdmin || isSelf) && (
                       <button
