@@ -2,6 +2,10 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-25 — Stage 5 Duplicate & Keyword Category Suggestions (Not AI)
+- Added `issues_text_title_description` text index (`collections.ts`) and `GET /api/v1/workspaces/:workspaceId/projects/:projectId/issues/duplicates` (`router.ts`, `issues.integration.test.ts`) returning up to 5 project-scoped matches.
+- Added `suggestCategoryByKeywords()` (`keyword-category-rules.ts`, `issues-panel.tsx`, `issues-panel.test.tsx`) showing `"Suggested by keyword rules"` while keeping manual category selection required.
+
 ## 2026-12-25 — Stage 4 Release History
 - Added release contracts, `ReleaseDocument`, `fixedInReleaseId` on `IssueDocument`, and workspace-scoped release routes (`releases/router.ts`, `releases.integration.test.ts`).
 - Added `Releases` sidebar section and `ReleasesPanel` (`releases-panel.tsx`, `releases-panel.test.tsx`) with create/release/discard controls for `ADMIN` and `PROJECT_MANAGER`.
