@@ -900,6 +900,27 @@ export default function WorkspaceDashboard({
             <>
               {selectedProject ? (
                 <section className={styles.projectDetail}>
+                  <nav
+                    aria-label="Breadcrumb"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                      fontSize: "0.85rem",
+                      marginBottom: "0.5rem",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className={ui.linkButton}
+                      onClick={() => setSelectedProject(null)}
+                    >
+                      {workspace.name}
+                    </button>
+                    <span aria-hidden="true">/</span>
+                    <span>{selectedProject.name}</span>
+                  </nav>
                   <button
                     type="button"
                     className={styles.backButton}

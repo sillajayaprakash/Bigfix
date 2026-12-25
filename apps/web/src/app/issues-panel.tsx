@@ -1036,6 +1036,12 @@ export function IssuesPanel({
             }}
           >
             <div>
+              <div
+                className={styles.muted}
+                style={{ fontSize: "0.8rem", marginBottom: "0.2rem" }}
+              >
+                {projectKey} / {selectedIssue.issueKey}
+              </div>
               <h4 style={{ margin: 0 }}>
                 {selectedIssue.issueKey}: {selectedIssue.title}
               </h4>
