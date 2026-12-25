@@ -2,6 +2,10 @@
 
 Track notable product, architecture, and documentation changes.
 
+## 2026-12-25 — Stage 3 Workspace-Wide List, Top Bar & Dashboard Chart
+- Added `GET /api/v1/workspaces/:workspaceId/dashboard/activity?days=14` (`7`/`14`/`30` days, non-member `404`, excludes archived issues/projects).
+- Added `All Issues` workspace-wide table (`all-issues-panel.tsx`), top-bar workspace search & `+ Create Issue` shortcut (`workspace-dashboard.tsx`), and 14-day SVG bar chart with text alternative (`issues-panel.tsx`).
+
 ## 2026-12-25 — Stage 2 Inbox and My Issues
 - Added `GET /api/v1/workspaces/:workspaceId/issues` (`assigneeId=me`, escaped search, limit max 100, archived project exclusion, `"Deleted user"` display, non-member `404`).
 - Added unified `Inbox` (`inbox-panel.tsx`) and `My Issues` (`my-issues-panel.tsx`) sidebar sections with summary cards, empty/error states, and tests.
