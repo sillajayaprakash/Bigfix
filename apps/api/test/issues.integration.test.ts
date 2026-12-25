@@ -412,4 +412,119 @@ describe("Phase 4 issues", () => {
       expect(res.body.data.byCategory.AUTHENTICATION).toBe(1);
     }
   });
+
+  it("lists workspace-wide issues with assigneeId=me, role 200, non-member 404, search escaping, limit cap, and archived project exclusion", async () => {
+    const admin = await createActor("ws-issues-admin");
+    const dev = await createActor("ws-issues-dev");
+    const pm = await createActor("ws-issues-pm");
+    const viewer = await createActor("ws-issues-viewer");
+    const outsider = await createActor("ws-issues-outsider");
+
+    const { workspaceId: ws1Id, projectId: projActiveId } =
+      await seedWorkspaceProject(admin, "WS Issues One", "ACTIVE");
+    const { workspaceId: ws2Id, projectId: projOtherWsId } =
+      await seedWorkspaceProject(outsider, "WS Issues Two", "ACTIVE");
+
+    await addMember(ws1Id, dev, "DEVELOPER");
+    await addMember(ws1Id, pm, "PROJECT_MANAGER");
+    await addMember(ws1Id, viewer, "VIEWER");
+
+    const projArchivedRes = await request(app)
+      .post(`/api/v1/workspaces/${ws1Id}/projects`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({ name: "Old", key: "OLD" })
+      .expect(201);
+    const projArchivedId = projArchivedRes.body.data.project.id as string;
+
+    await request(app)
+      .post(`/api/v1/workspaces/${ws1Id}/projects/${projActiveId}/issues`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "Regex [test] issue",
+        description: "desc",
+        type: "BUG",
+        category: "AUTHENTICATION",
+        priority: "HIGH",
+        severity: "MAJOR",
+        assigneeId: dev.user._id.toHexString(),
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/workspaces/${ws1Id}/projects/${projArchivedId}/issues`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "Archived project issue",
+        description: "desc",
+        type: "BUG",
+        category: "AUTHENTICATION",
+        priority: "LOW",
+        severity: "MINOR",
+        assigneeId: dev.user._id.toHexString(),
+      })
+      .expect(201);
+
+    await db!
+      .collection("projects")
+      .updateOne(
+        { _id: new ObjectId(projArchivedId) },
+        { $set: { status: "ARCHIVED" } },
+      );
+
+    await request(app)
+      .post(`/api/v1/workspaces/${ws2Id}/projects/${projOtherWsId}/issues`)
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", outsider.csrfToken)
+      .send({
+        title: "Outsider issue",
+        description: "desc",
+        type: "BUG",
+        category: "AUTHENTICATION",
+        priority: "LOW",
+        severity: "MINOR",
+      })
+      .expect(201);
+
+    // Non-member gets 404
+    await request(app)
+      .get(`/api/v1/workspaces/${ws1Id}/issues`)
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(404);
+
+    // All 4 roles get 200
+    for (const actor of [admin, pm, dev, viewer]) {
+      const res = await request(app)
+        .get(`/api/v1/workspaces/${ws1Id}/issues`)
+        .set("Cookie", actor.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .expect(200);
+      expect(res.body.data.items).toHaveLength(1);
+      expect(res.body.data.items[0].title).toBe("Regex [test] issue");
+    }
+
+    // assigneeId=me returns only dev's assigned issues in active projects
+    const meRes = await request(app)
+      .get(
+        `/api/v1/workspaces/${ws1Id}/issues?assigneeId=me&q=${encodeURIComponent("[test]")}`,
+      )
+      .set("Cookie", dev.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(200);
+    expect(meRes.body.data.items).toHaveLength(1);
+
+    // limit > 100 is rejected with 400
+    await request(app)
+      .get(`/api/v1/workspaces/${ws1Id}/issues?limit=101`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .expect(400);
+  });
 });

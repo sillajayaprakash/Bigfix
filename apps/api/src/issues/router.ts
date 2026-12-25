@@ -246,6 +246,156 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
     return { userId: auth.user._id, membership, project };
   }
 
+  // GET /workspaces/:workspaceId/issues
+  router.get(
+    "/workspaces/:workspaceId/issues",
+    authenticate,
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(response);
+        if (!auth) {
+          sendError(response, 401, "UNAUTHORIZED", "Authentication required.");
+          return;
+        }
+        const workspaceId = parseObjectId(request.params.workspaceId);
+        if (!workspaceId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const membership = await memberships.findOne({
+          workspaceId,
+          userId: auth.user._id,
+        });
+        if (!membership) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const normalizedQuery = {
+          ...request.query,
+          ...(request.query.assigneeId === "me"
+            ? { assigneeId: auth.user._id.toHexString() }
+            : {}),
+        };
+        const parsedQuery = issueListQuerySchema.safeParse(normalizedQuery);
+        if (!parsedQuery.success) {
+          sendError(
+            response,
+            400,
+            "VALIDATION_ERROR",
+            "Invalid issue query parameters.",
+          );
+          return;
+        }
+
+        const includeArchivedProjects =
+          request.query.includeArchivedProjects === "true";
+
+        const { status, category, q, includeArchived, page, limit, assigneeId } =
+          parsedQuery.data;
+
+        const filter: Record<string, unknown> = { workspaceId };
+        if (assigneeId === "me") {
+          filter.assigneeId = auth.user._id;
+        } else if (assigneeId) {
+          const parsedAssignee = parseObjectId(assigneeId);
+          if (!parsedAssignee) {
+            sendError(
+              response,
+              400,
+              "VALIDATION_ERROR",
+              "Invalid assigneeId.",
+            );
+            return;
+          }
+          filter.assigneeId = parsedAssignee;
+        }
+        if (status) filter.status = status;
+        if (category) filter.category = category;
+        if (!includeArchived) {
+          filter.archivedAt = null;
+        }
+        if (!includeArchivedProjects) {
+          const activeProjects = await projects
+            .find({ workspaceId, status: "ACTIVE" }, { projection: { _id: 1 } })
+            .toArray();
+          filter.projectId = { $in: activeProjects.map((p) => p._id) };
+        }
+        if (q && q.length > 0) {
+          const escaped = escapeRegex(q);
+          filter.$or = [
+            { title: { $regex: escaped, $options: "i" } },
+            { issueKey: { $regex: escaped, $options: "i" } },
+          ];
+        }
+
+        const skip = (page - 1) * limit;
+        const [items, totalItems] = await Promise.all([
+          issues
+            .find(filter)
+            .sort({ updatedAt: -1, _id: -1 })
+            .skip(skip)
+            .limit(limit)
+            .toArray(),
+          issues.countDocuments(filter),
+        ]);
+
+        const userIds = Array.from(
+          new Set(
+            items.flatMap((item) =>
+              item.assigneeId
+                ? [item.reporterId.toHexString(), item.assigneeId.toHexString()]
+                : [item.reporterId.toHexString()],
+            ),
+          ),
+        ).map((id) => new ObjectId(id));
+
+        const userDocs =
+          userIds.length > 0
+            ? await db
+                .collection<{ _id: ObjectId; name: string; isActive?: boolean }>(
+                  "users",
+                )
+                .find(
+                  { _id: { $in: userIds } },
+                  { projection: { _id: 1, name: 1, isActive: 1 } },
+                )
+                .toArray()
+            : [];
+        const userNameMap = new Map(
+          userDocs.map((u) => [
+            u._id.toHexString(),
+            u.isActive === false ? "Deleted user" : u.name,
+          ]),
+        );
+
+        response.status(200).json({
+          success: true,
+          message: "Workspace issues loaded.",
+          data: {
+            items: items.map((item) => ({
+              ...toIssueDto(item),
+              reporterName:
+                userNameMap.get(item.reporterId.toHexString()) ?? "Deleted user",
+              assigneeName: item.assigneeId
+                ? (userNameMap.get(item.assigneeId.toHexString()) ??
+                  "Deleted user")
+                : null,
+            })),
+            pagination: {
+              page,
+              limit,
+              totalItems,
+              totalPages: Math.ceil(totalItems / limit),
+            },
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   // GET /workspaces/:workspaceId/projects/:projectId/issues
   router.get(
     "/workspaces/:workspaceId/projects/:projectId/issues",
