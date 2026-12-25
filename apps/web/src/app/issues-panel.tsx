@@ -54,6 +54,10 @@ function priorityBadgeClass(priority: string): string {
       return `${ui.statusBadge} ${ui.badgePriorityCritical}`;
     case "HIGH":
       return `${ui.statusBadge} ${ui.badgePriorityHigh}`;
+    case "MEDIUM":
+      return `${ui.statusBadge} ${ui.badgePriorityMedium}`;
+    case "LOW":
+      return `${ui.statusBadge} ${ui.badgePriorityLow}`;
     default:
       return ui.statusBadge ?? "";
   }
