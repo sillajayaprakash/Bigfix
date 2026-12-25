@@ -38,6 +38,7 @@ describe("InboxPanel", () => {
       <InboxPanel
         apiBaseUrl="http://127.0.0.1:4000"
         csrfToken="csrf-1"
+        workspaceId="ws-1"
         onMembershipChanged={vi.fn()}
       />,
     );
@@ -55,7 +56,7 @@ describe("InboxPanel", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url.endsWith("/notifications/n-1/read") && init?.method === "PATCH") {
+        if (url.endsWith("/workspaces/ws-1/notifications/n-1/read") && init?.method === "PATCH") {
           read = true;
           return new Response(
             JSON.stringify({ success: true, message: "Read", data: {} }),
@@ -98,6 +99,7 @@ describe("InboxPanel", () => {
       <InboxPanel
         apiBaseUrl="http://127.0.0.1:4000"
         csrfToken="csrf-1"
+        workspaceId="ws-1"
         onMembershipChanged={vi.fn()}
         onUnreadCountChange={onUnreadCountChange}
       />,

@@ -44,6 +44,7 @@ interface MembersPanelProps {
   isAdmin: boolean;
   onMembershipChanged: () => void;
   onInboxCountChange?: (count: number) => void;
+  view?: "members" | "invitations";
 }
 
 export function MembersPanel({
@@ -54,6 +55,7 @@ export function MembersPanel({
   isAdmin,
   onMembershipChanged,
   onInboxCountChange,
+  view = "members",
 }: MembersPanelProps) {
   const [inbox, setInbox] = useState<InboxInviteRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
@@ -318,7 +320,9 @@ export function MembersPanel({
 
   return (
     <section className={styles.panel} style={{ marginTop: "1.5rem" }}>
-      <h3 style={{ marginTop: 0 }}>Invitations Inbox & Members</h3>
+      <h3 style={{ marginTop: 0 }}>
+        {view === "invitations" ? "Invitations" : "Members"}
+      </h3>
       {error && (
         <div className={styles.errorBanner} role="alert">
           {error}
@@ -337,7 +341,13 @@ export function MembersPanel({
         </div>
       )}
 
-      {inbox.length > 0 && (
+      {view === "invitations" && inbox.length === 0 && (!isAdmin || pendingInvites.length === 0) && (
+        <div className={ui.emptyState}>
+          <p style={{ margin: 0 }}>No pending invitations</p>
+        </div>
+      )}
+
+      {view === "invitations" && inbox.length > 0 && (
         <div style={{ marginBottom: "1.25rem" }}>
           <h4 style={{ margin: "0 0 0.5rem" }}>Your Pending Invitations</h4>
           <div style={{ display: "grid", gap: "0.5rem" }}>
@@ -384,7 +394,7 @@ export function MembersPanel({
 
       {workspaceId && (
         <>
-          {isAdmin && (
+          {view === "members" && isAdmin && (
             <form
               onSubmit={handleInvite}
               style={{
@@ -432,7 +442,7 @@ export function MembersPanel({
             </form>
           )}
 
-          {isAdmin && pendingInvites.length > 0 && (
+          {view === "invitations" && isAdmin && pendingInvites.length > 0 && (
             <div style={{ marginBottom: "1rem" }}>
               <h4 style={{ margin: "0 0 0.5rem" }}>Pending Invitations</h4>
               <div style={{ display: "grid", gap: "0.4rem" }}>
@@ -508,7 +518,8 @@ export function MembersPanel({
                     {isAdmin ? (
                       <select
                         aria-label={`Role for ${m.email}`}
-                        className={styles.input}
+                        className={ui.select}
+                        style={{ width: "auto", minWidth: "150px" }}
                         value={m.role}
                         disabled={busy}
                         onChange={(e) =>

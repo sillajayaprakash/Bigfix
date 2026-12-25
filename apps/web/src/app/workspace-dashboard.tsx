@@ -1033,6 +1033,7 @@ export default function WorkspaceDashboard({
             <InboxPanel
               apiBaseUrl={API_ORIGIN}
               csrfToken={csrfToken}
+              workspaceId={workspace?.id ?? null}
               onMembershipChanged={() => window.location.reload()}
               onUnreadCountChange={setUnreadNotificationCount}
               onInboxCountChange={setPendingInviteCount}
@@ -1083,6 +1084,7 @@ export default function WorkspaceDashboard({
               isAdmin={workspace ? workspace.role === "ADMIN" : false}
               onMembershipChanged={() => window.location.reload()}
               onInboxCountChange={setPendingInviteCount}
+              view="invitations"
             />
           )}
 
@@ -1096,6 +1098,7 @@ export default function WorkspaceDashboard({
                 isAdmin={workspace.role === "ADMIN"}
                 onMembershipChanged={() => window.location.reload()}
                 onInboxCountChange={setPendingInviteCount}
+                view="members"
               />
             ) : (
               !isLoadingWorkspaces &&

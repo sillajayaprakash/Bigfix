@@ -27,6 +27,7 @@ interface InboxInviteItem {
 interface InboxPanelProps {
   apiBaseUrl: string;
   csrfToken: string | null;
+  workspaceId: string | null;
   onMembershipChanged: () => void;
   onUnreadCountChange?: (count: number) => void;
   onInboxCountChange?: (count: number) => void;
@@ -36,6 +37,7 @@ interface InboxPanelProps {
 export function InboxPanel({
   apiBaseUrl,
   csrfToken,
+  workspaceId,
   onMembershipChanged,
   onUnreadCountChange,
   onInboxCountChange,
@@ -51,24 +53,34 @@ export function InboxPanel({
     setLoading(true);
     setError(null);
     try {
-      const [notifRes, invRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/api/v1/notifications?limit=25`, {
-          credentials: "include",
-        }),
-        fetch(`${apiBaseUrl}/api/v1/invitations/inbox`, {
-          credentials: "include",
-        }),
-      ]);
-      const notifBody = await notifRes.json();
-      const invBody = await invRes.json();
-      if (!notifRes.ok || !notifBody.success) {
-        setError(notifBody.message || "Failed to load notifications.");
+      const invPromise = fetch(`${apiBaseUrl}/api/v1/invitations/inbox`, {
+        credentials: "include",
+      });
+      const notifPromise = workspaceId
+        ? fetch(
+            `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/notifications?limit=25`,
+            { credentials: "include" },
+          )
+        : Promise.resolve(null);
+
+      const [notifRes, invRes] = await Promise.all([notifPromise, invPromise]);
+      if (notifRes) {
+        const notifBody = await notifRes.json();
+        if (!notifRes.ok || !notifBody.success) {
+          setError(notifBody.message || "Failed to load notifications.");
+        } else {
+          setNotifications(notifBody.data.items);
+          onUnreadCountChange?.(notifBody.data.unreadCount);
+        }
       } else {
-        setNotifications(notifBody.data.items);
-        onUnreadCountChange?.(notifBody.data.unreadCount);
+        setNotifications([]);
+        onUnreadCountChange?.(0);
       }
+      const invBody = await invRes.json();
       if (!invRes.ok || !invBody.success) {
-        setError((prev) => prev ?? (invBody.message || "Failed to load invitations."));
+        setError(
+          (prev) => prev ?? (invBody.message || "Failed to load invitations."),
+        );
       } else {
         setInvites(invBody.data.items);
         onInboxCountChange?.(invBody.data.items.length);
@@ -78,21 +90,25 @@ export function InboxPanel({
     } finally {
       setLoading(false);
     }
-  }, [apiBaseUrl, onInboxCountChange, onUnreadCountChange]);
+  }, [apiBaseUrl, onInboxCountChange, onUnreadCountChange, workspaceId]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   async function markRead(id: string) {
+    if (!workspaceId) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/v1/notifications/${id}/read`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      });
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/notifications/${id}/read`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
+        },
+      );
       if (!res.ok) {
         const body = await res.json();
         setError(body.message || "Failed to mark notification as read.");
@@ -107,14 +123,18 @@ export function InboxPanel({
   }
 
   async function markAllRead() {
+    if (!workspaceId) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/v1/notifications/read-all`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
-      });
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/notifications/read-all`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
+        },
+      );
       if (!res.ok) {
         const body = await res.json();
         setError(body.message || "Failed to mark all notifications as read.");
