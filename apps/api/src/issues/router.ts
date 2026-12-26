@@ -569,6 +569,18 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           typeof body.title === "string" ? body.title.trim() : "";
         const rawDesc =
           typeof body.description === "string" ? body.description.trim() : "";
+        const cleanDesc = rawDesc
+          .split(/\r?\n/)
+          .filter(
+            (line) =>
+              !/^1\. Open project .+ in BugTrack\.$/.test(line.trim()) &&
+              !/^2\. Reproduce: /.test(line.trim()) &&
+              !/^3\. Observe the unexpected behavior\.$/.test(line.trim()) &&
+              !/^4\. Compare actual result with expected behavior\.$/.test(line.trim()),
+          )
+          .map((line) => line.replace(/^3\. Context:\s*/, ""))
+          .join("\n")
+          .trim();
         if (rawTitle.length < 1 || rawTitle.length > 200 || rawDesc.length > 5000) {
           sendError(
             response,
@@ -601,7 +613,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
                     },
                     {
                       role: "user",
-                      content: `Title: ${rawTitle}\nDescription: ${rawDesc || "None"}`,
+                      content: `Title: ${rawTitle}\nDescription: ${cleanDesc || "None"}`,
                     },
                   ],
                   max_tokens: 300,
@@ -630,8 +642,8 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         const draft = [
           `1. Open project ${project.key} in BugTrack.`,
           `2. Reproduce: ${rawTitle}.`,
-          rawDesc
-            ? `3. Context: ${rawDesc.slice(0, 300)}`
+          cleanDesc
+            ? `3. Context: ${cleanDesc.slice(0, 300)}`
             : "3. Observe the unexpected behavior.",
           "4. Compare actual result with expected behavior.",
         ].join("\n");

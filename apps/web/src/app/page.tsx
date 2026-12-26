@@ -239,6 +239,42 @@ export default function HomePage() {
       .finally(() => setIsWorking(false));
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const rawToken = params.get("confirmEmailToken")?.trim() ?? null;
+    if (!rawToken) {
+      return;
+    }
+    params.delete("confirmEmailToken");
+    const nextSearch = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      window.location.pathname +
+        (nextSearch ? `?${nextSearch}` : "") +
+        window.location.hash,
+    );
+
+    setIsWorking(true);
+    void callAuthApi("/confirm-email-change", {
+      method: "POST",
+      body: { token: rawToken },
+    })
+      .then(() => {
+        setUser(null);
+        setMode("login");
+        setNotice("Email address updated. You can now sign in with your new email.");
+      })
+      .catch((error: unknown) => {
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Email change confirmation could not be completed.",
+        );
+      })
+      .finally(() => setIsWorking(false));
+  }, []);
+
   async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
