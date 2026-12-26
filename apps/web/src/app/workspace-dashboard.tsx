@@ -279,6 +279,7 @@ export default function WorkspaceDashboard({
   >("projects");
   const [globalSearch, setGlobalSearch] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showCreateIssueModal, setShowCreateIssueModal] = useState(false);
 
   useEffect(() => {
@@ -684,16 +685,31 @@ export default function WorkspaceDashboard({
         id="workspace-sidebar"
         className={`${styles.sidebar} ${
           isMobileMenuOpen ? styles.sidebarOpen : ""
-        }`}
+        } ${isSidebarCollapsed ? styles.sidebarCollapsed : styles.sidebarExpanded}`}
         aria-label="Workspace navigation"
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+        <div className={styles.sidebarHeaderRow}>
           <a className={styles.brand} href="/" aria-label="BugTrack home">
             <span className={styles.brandMark} aria-hidden="true">
               B
             </span>
-            <span>BugTrack</span>
+            <span className={styles.brandText}>BugTrack</span>
           </a>
+          <button
+            type="button"
+            className={styles.sidebarCollapseBtn}
+            aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              {isSidebarCollapsed ? (
+                <polyline points="9 18 15 12 9 6" />
+              ) : (
+                <polyline points="15 18 9 12 15 6" />
+              )}
+            </svg>
+          </button>
           <button
             type="button"
             className={styles.mobileDrawerClose}

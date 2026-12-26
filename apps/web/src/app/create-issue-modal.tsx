@@ -51,6 +51,9 @@ export function CreateIssueModal({
   );
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [possibleDuplicates, setPossibleDuplicates] = useState<
+    { id: string; issueKey: string; title: string; status: string; archivedAt: string | null }[]
+  >([]);
   const [priority, setPriority] = useState<IssuePriority>("MEDIUM");
   const [category, setCategory] = useState<IssueCategory | "">("");
   const [assigneeId, setAssigneeId] = useState("");
@@ -142,6 +145,37 @@ export function CreateIssueModal({
       setReproLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!projectId || title.trim().length < 3) {
+      setPossibleDuplicates([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const qText = [title.trim(), description.trim()]
+            .filter(Boolean)
+            .join(" ")
+            .slice(0, 200);
+          const params = new URLSearchParams({ q: qText });
+          const res = await fetch(
+            `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/duplicates?${params.toString()}`,
+            { credentials: "include" },
+          );
+          const body = await res.json();
+          if (res.ok && body.success && Array.isArray(body.data?.items)) {
+            setPossibleDuplicates(body.data.items.slice(0, 5));
+          } else {
+            setPossibleDuplicates([]);
+          }
+        } catch {
+          setPossibleDuplicates([]);
+        }
+      })();
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [apiBaseUrl, workspaceId, projectId, title, description]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -346,6 +380,29 @@ export function CreateIssueModal({
               </select>
             </label>
           </div>
+
+          {possibleDuplicates.length > 0 && (
+            <div
+              style={{
+                padding: "0.65rem 0.75rem",
+                border: "1px solid var(--border-default, rgba(148,163,184,0.25))",
+                borderRadius: "8px",
+                background: "rgba(15, 23, 42, 0.45)",
+                display: "grid",
+                gap: "0.35rem",
+              }}
+            >
+              <strong style={{ fontSize: "0.82rem" }}>Possible duplicates</strong>
+              <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.82rem" }}>
+                {possibleDuplicates.map((dup) => (
+                  <li key={dup.id}>
+                    <strong>{dup.issueKey}</strong> — {dup.title} ({dup.status}
+                    {dup.archivedAt ? ", Archived" : ""})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div
             style={{

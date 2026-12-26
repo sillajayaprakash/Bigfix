@@ -168,6 +168,7 @@ export function IssuesPanel({
   );
   const [summary, setSummary] = useState<WorkspaceSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [activityDays, setActivityDays] = useState<7 | 14 | 30>(14);
   const [activitySeries, setActivitySeries] = useState<
     Array<{ date: string; created: number; resolved: number }>
   >([]);
@@ -229,7 +230,7 @@ export function IssuesPanel({
           credentials: "include",
         }),
         fetch(
-          `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/dashboard/activity?days=14`,
+          `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/dashboard/activity?days=${activityDays}`,
           { credentials: "include" },
         ),
       ]);
@@ -246,7 +247,7 @@ export function IssuesPanel({
     } finally {
       setSummaryLoading(false);
     }
-  }, [apiBaseUrl, workspaceId]);
+  }, [apiBaseUrl, workspaceId, activityDays]);
 
   useEffect(() => {
     if (viewMode === "dashboard") {
@@ -1054,14 +1055,40 @@ export function IssuesPanel({
                 borderRadius: "8px",
               }}
             >
-              <div className={styles.muted} style={{ marginBottom: "0.5rem" }}>
-                14-Day Activity (Created vs Resolved)
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "0.5rem",
+                  marginBottom: "0.5rem",
+                }}
+              >
+                <div className={styles.muted}>
+                  {activityDays}-Day Activity (Created vs Resolved)
+                </div>
+                <div className={ui.segmentedTabs} role="group" aria-label="Activity date range">
+                  {([7, 14, 30] as const).map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      className={`${ui.segmentedTab} ${
+                        activityDays === days ? ui.segmentedTabActive : ""
+                      }`}
+                      aria-pressed={activityDays === days}
+                      onClick={() => setActivityDays(days)}
+                    >
+                      {days} Days
+                    </button>
+                  ))}
+                </div>
               </div>
               <svg
                 viewBox="0 0 280 80"
                 style={{ width: "100%", height: "80px", display: "block" }}
                 role="img"
-                aria-label={`14-day activity: ${activitySeries.reduce((s, d) => s + d.created, 0)} created, ${activitySeries.reduce((s, d) => s + d.resolved, 0)} resolved`}
+                aria-label={`${activityDays}-day activity: ${activitySeries.reduce((s, d) => s + d.created, 0)} created, ${activitySeries.reduce((s, d) => s + d.resolved, 0)} resolved`}
               >
                 {activitySeries.map((day, idx) => {
                   const maxVal = Math.max(

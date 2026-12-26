@@ -39,6 +39,10 @@ export function ReleasesPanel({
   const [releases, setReleases] = useState<ReleaseItem[]>([]);
   const [selected, setSelected] = useState<ReleaseItem | null>(null);
   const [fixedIssues, setFixedIssues] = useState<ReleaseIssueItem[]>([]);
+  const [workspaceIssues, setWorkspaceIssues] = useState<
+    { id: string; issueKey: string; title: string }[]
+  >([]);
+  const [linkIssueId, setLinkIssueId] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +96,16 @@ export function ReleasesPanel({
       }
       setSelected(body.data.release);
       setFixedIssues(body.data.issues);
+      if (canManageReleases) {
+        const issRes = await fetch(
+          `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/issues?limit=100`,
+          { credentials: "include" },
+        );
+        const issBody = await issRes.json();
+        if (issRes.ok && issBody.success && Array.isArray(issBody.data?.items)) {
+          setWorkspaceIssues(issBody.data.items);
+        }
+      }
     } catch {
       setError("Network error while loading release details.");
     }
@@ -167,6 +181,52 @@ export function ReleasesPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleLinkIssue(e: FormEvent) {
+    e.preventDefault();
+    if (!selected || !linkIssueId) return;
+    setError(null);
+    const res = await fetch(
+      `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/releases/${selected.id}/issues`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+        body: JSON.stringify({ issueId: linkIssueId }),
+      },
+    );
+    const body = await res.json();
+    if (!res.ok || !body.success) {
+      setError(body.error?.message ?? body.message ?? "Failed to link issue.");
+      return;
+    }
+    setLinkIssueId("");
+    await openDetail(selected.id);
+  }
+
+  async function handleUnlinkIssue(issueId: string) {
+    if (!selected) return;
+    setError(null);
+    const res = await fetch(
+      `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/releases/${selected.id}/issues/${issueId}`,
+      {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+        },
+      },
+    );
+    const body = await res.json();
+    if (!res.ok || !body.success) {
+      setError(body.error?.message ?? body.message ?? "Failed to unlink issue.");
+      return;
+    }
+    await openDetail(selected.id);
   }
 
   if (!workspaceId) {
@@ -372,13 +432,62 @@ export function ReleasesPanel({
             {selected.notes || "No release notes."}
           </p>
           <h5 style={{ margin: "0.75rem 0 0.4rem" }}>Fixed Issues</h5>
+          {canManageReleases && (
+            <form
+              onSubmit={(e) => void handleLinkIssue(e)}
+              style={{
+                display: "flex",
+                gap: "0.5rem",
+                flexWrap: "wrap",
+                marginBottom: "0.6rem",
+              }}
+            >
+              <select
+                className={ui.select}
+                aria-label="Select issue to link"
+                value={linkIssueId}
+                onChange={(e) => setLinkIssueId(e.target.value)}
+                style={{ maxWidth: "320px" }}
+              >
+                <option value="">Select issue to link...</option>
+                {workspaceIssues
+                  .filter((wi) => !fixedIssues.some((fi) => fi.id === wi.id))
+                  .map((wi) => (
+                    <option key={wi.id} value={wi.id}>
+                      {wi.issueKey} — {wi.title}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="submit"
+                className={`${ui.button} ${ui.primaryButton}`}
+                disabled={!linkIssueId}
+              >
+                Link issue
+              </button>
+            </form>
+          )}
           {fixedIssues.length === 0 ? (
             <p className={styles.muted}>No issues linked to this release.</p>
           ) : (
-            <ul style={{ margin: 0, paddingLeft: "1.25rem" }}>
+            <ul style={{ margin: 0, paddingLeft: "1.25rem", display: "grid", gap: "0.35rem" }}>
               {fixedIssues.map((iss) => (
-                <li key={iss.id}>
-                  <strong>{iss.issueKey}</strong> — {iss.title} ({iss.status})
+                <li
+                  key={iss.id}
+                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}
+                >
+                  <span>
+                    <strong>{iss.issueKey}</strong> — {iss.title} ({iss.status})
+                  </span>
+                  {canManageReleases && (
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      onClick={() => void handleUnlinkIssue(iss.id)}
+                    >
+                      Unlink
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

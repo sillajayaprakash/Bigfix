@@ -137,17 +137,12 @@ export function NotificationsBell({
       </button>
       {open && (
         <div
+          className={styles.notificationPanel}
           style={{
-            position: "absolute",
-            right: 0,
-            top: "100%",
-            marginTop: "0.4rem",
-            width: "min(320px, calc(100vw - 2rem))",
             padding: "0.75rem",
             background: "var(--bg-panel, #161922)",
             border: "1px solid var(--border, #2a2f3a)",
             borderRadius: "8px",
-            zIndex: 30,
           }}
         >
           <div

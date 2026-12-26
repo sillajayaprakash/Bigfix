@@ -190,6 +190,7 @@
 
 .mainContent {
   min-width: 0;
+  max-width: 100%;
 }
 
 .topbar {
@@ -244,10 +245,16 @@
 
 .contentArea {
   display: grid;
+  width: 100%;
+  min-width: 0;
   max-width: 78rem;
   gap: 1.4rem;
   margin: 0 auto;
   padding: 2rem clamp(1.25rem, 4vw, 3rem) 3rem;
+}
+
+.contentArea > * {
+  min-width: 0;
 }
 
 .errorBanner,
@@ -305,11 +312,17 @@
 .detailCard,
 .emptyProjects {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   gap: 1.15rem;
   padding: 1.25rem;
   border: 1px solid var(--border-default);
   border-radius: 0.8rem;
   background: var(--surface-card);
+}
+
+.detailCard > * {
+  min-width: 0;
 }
 
 .formGrid {
@@ -576,12 +589,21 @@
 
 .projectDetail {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   gap: 1.2rem;
+}
+
+.projectDetail > * {
+  min-width: 0;
 }
 
 .detailHeading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   gap: 1rem;
 }
 
@@ -601,6 +623,7 @@
   margin: 0;
   color: var(--text-primary);
   font-size: clamp(1.25rem, 3vw, 1.8rem);
+  overflow-wrap: anywhere;
 }
 
 .detailCard h3,
@@ -802,20 +825,83 @@
   cursor: pointer;
 }
 
-@media (min-width: 768px) and (max-width: 1023px) {
-  .shell {
-    grid-template-columns: 220px minmax(0, 1fr);
+.sidebarHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sidebarCollapseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebarCollapseBtn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+
+.sidebarCollapsed {
+  width: 72px;
+  padding: 1rem 0.65rem;
+}
+
+.sidebarCollapsed .brandText,
+.sidebarCollapsed .sidebarSection,
+.sidebarCollapsed .navItem > span,
+.sidebarCollapsed .userText {
+  display: none;
+}
+
+.sidebarCollapsed .navItem,
+.sidebarCollapsed .profileCardButton {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 0;
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .appShell {
+    grid-template-columns: 72px minmax(0, 1fr);
   }
 
-  .sidebar {
-    width: 220px;
-    padding: 1rem 0.75rem;
+  .sidebar:not(.sidebarExpanded) {
+    width: 72px;
+    padding: 1rem 0.65rem;
+  }
+
+  .sidebar:not(.sidebarExpanded) .brandText,
+  .sidebar:not(.sidebarExpanded) .sidebarSection,
+  .sidebar:not(.sidebarExpanded) .navItem > span,
+  .sidebar:not(.sidebarExpanded) .userText {
+    display: none;
+  }
+
+  .sidebar:not(.sidebarExpanded) .navItem,
+  .sidebar:not(.sidebarExpanded) .profileCardButton {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 0;
   }
 }
 
-@media (max-width: 767px) {
-  .shell {
+@media (max-width: 899px) {
+  .appShell {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebarCollapseBtn {
+    display: none;
   }
 
   .mobileMenuButton,
@@ -948,4 +1034,27 @@
   margin: 4px 0;
   border: 0;
   background: var(--border-default);
+}
+
+.notificationPanel {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 0.4rem;
+  width: min(320px, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  z-index: 30;
+}
+
+@media (max-width: 767px) {
+  .notificationPanel {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    top: 4.5rem;
+    width: auto;
+    max-width: calc(100vw - 2rem);
+  }
 }
