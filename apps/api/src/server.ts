@@ -18,11 +18,23 @@ import {
 import { loadEncryptionKey } from "./auth/crypto.js";
 import { connectDatabase } from "./database.js";
 
-async function startServer(): Promise<void> {
-  const port = Number(process.env.API_PORT ?? 4000);
+export function resolveServerListenConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): { port: number; host: string } {
+  const isProduction = env.NODE_ENV === "production";
+  const rawPort = isProduction
+    ? (env.PORT ?? env.API_PORT ?? "4000")
+    : (env.API_PORT ?? env.PORT ?? "4000");
+  const port = Number(rawPort);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new Error("API_PORT must be an integer from 1 through 65535.");
+    throw new Error("PORT / API_PORT must be an integer from 1 through 65535.");
   }
+  const host = env.HOST?.trim() || (isProduction ? "0.0.0.0" : "127.0.0.1");
+  return { port, host };
+}
+
+async function startServer(): Promise<void> {
+  const { port, host } = resolveServerListenConfig(process.env);
 
   const configuredWebOrigin = new URL(
     process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
@@ -75,8 +87,8 @@ async function startServer(): Promise<void> {
   const httpServer = createServer(app);
   const realtime = createRealtimeHub(httpServer, db, webOrigin);
   void realtime;
-  const server = httpServer.listen(port, "127.0.0.1", () => {
-    console.log(`BugTrack API listening on http://127.0.0.1:${port}`);
+  const server = httpServer.listen(port, host, () => {
+    console.log(`BugTrack API listening on http://${host}:${port}`);
   });
 
   const shutdown = (): void => {
