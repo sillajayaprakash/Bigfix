@@ -7,6 +7,7 @@ import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { ObjectId, type Db } from "mongodb";
 import multer from "multer";
 import { Router, type Request, type Response } from "express";
+import { createAttachmentStorage } from "./storage.js";
 import {
   type AttachmentDocument,
   type IssueActivityDocument,
@@ -180,6 +181,7 @@ export function createAttachmentRouter(
   const authenticate = createAuthenticate(db);
   const csrf = requireCsrf;
   const tmpDir = path.join(uploadDir, "tmp");
+  const storage = createAttachmentStorage(uploadDir);
 
   fs.mkdirSync(tmpDir, { recursive: true });
 
@@ -387,7 +389,6 @@ export function createAttachmentRouter(
 
         const fileSize = request.file.size;
         const storageName = `${randomUUID()}.bin`;
-        const finalPath = path.join(uploadDir, storageName);
         const now = new Date();
         const attachmentId = new ObjectId();
 
@@ -505,7 +506,7 @@ export function createAttachmentRouter(
         }
 
         try {
-          await fsp.rename(tempPath!, finalPath);
+          await storage.put(tempPath!, storageName, detectedMime);
           tempPath = undefined;
         } catch (moveError) {
           if (tempPath) await fsp.unlink(tempPath).catch(() => {});
@@ -579,10 +580,12 @@ export function createAttachmentRouter(
           return;
         }
 
-        const filePath = path.join(uploadDir, doc.storageName);
-        if (!fs.existsSync(filePath)) {
-          sendError(response, 404, "RESOURCE_NOT_FOUND", "File not found.");
-          return;
+        if (storage.kind === "local") {
+          const filePath = path.join(uploadDir, doc.storageName);
+          if (!fs.existsSync(filePath)) {
+            sendError(response, 404, "RESOURCE_NOT_FOUND", "File not found.");
+            return;
+          }
         }
 
         const encoded = encodeURIComponent(doc.originalName);
@@ -599,7 +602,20 @@ export function createAttachmentRouter(
         response.setHeader("Cache-Control", "private, no-store");
         response.setHeader("Accept-Ranges", "none");
 
-        fs.createReadStream(filePath).pipe(response);
+        try {
+          await storage.send(response, doc.storageName);
+        } catch (err: unknown) {
+          const s3Err = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+          const isMissing =
+            s3Err?.name === "NoSuchKey" ||
+            s3Err?.name === "NotFound" ||
+            s3Err?.$metadata?.httpStatusCode === 404;
+          if (isMissing && !response.headersSent) {
+            sendError(response, 404, "RESOURCE_NOT_FOUND", "File not found.");
+            return;
+          }
+          throw err;
+        }
       } catch (error) {
         next(error);
       }
@@ -706,9 +722,8 @@ export function createAttachmentRouter(
           await session.endSession();
         }
 
-        const filePath = path.join(uploadDir, existing.storageName);
-        await fsp.unlink(filePath).catch((err: unknown) => {
-          console.error("Failed to remove attachment file from disk", {
+        await storage.remove(existing.storageName).catch((err: unknown) => {
+          console.error("Failed to remove attachment from storage", {
             errorType: err instanceof Error ? err.name : "UnknownUnlinkError",
           });
         });

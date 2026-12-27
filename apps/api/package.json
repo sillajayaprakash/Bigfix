@@ -10,6 +10,7 @@
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@bugtrack/contracts": "workspace:*",
     "argon2": "0.45.3",
     "cors": "2.8.6",

@@ -466,4 +466,117 @@ describe("Phase 7 attachments", () => {
       await cleanup();
     }
   }, 30_000);
+
+  it("handles R2 upload, download, 404 NoSuchKey, PutObject rollback, and DeleteObject failure", async () => {
+    const { S3Client } = await import("@aws-sdk/client-s3");
+    const { Readable } = await import("node:stream");
+    const r2Objects = new Map<string, Buffer>();
+    let failPut = false;
+    let failDelete = false;
+
+    const sendSpy = vi.spyOn(S3Client.prototype, "send").mockImplementation(async (cmd) => {
+      const name = cmd.constructor.name;
+      const input = (cmd as { input?: { Key?: string; Body?: NodeJS.ReadableStream | Buffer } }).input ?? {};
+      const key = input.Key ?? "";
+      if (name === "PutObjectCommand") {
+        if (failPut) throw new Error("R2 PutObject failed");
+        const body = input.Body;
+        if (Buffer.isBuffer(body)) {
+          r2Objects.set(key, body);
+        } else if (body) {
+          const chunks: Buffer[] = [];
+          for await (const chunk of body) {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          }
+          r2Objects.set(key, Buffer.concat(chunks));
+        }
+        return {};
+      }
+      if (name === "GetObjectCommand") {
+        const buf = r2Objects.get(key);
+        if (!buf) {
+          const err = new Error("NoSuchKey") as Error & { name: string; $metadata: { httpStatusCode: number } };
+          err.name = "NoSuchKey";
+          err.$metadata = { httpStatusCode: 404 };
+          throw err;
+        }
+        return { Body: Readable.from([buf]) };
+      }
+      if (name === "DeleteObjectCommand") {
+        if (failDelete) throw new Error("R2 DeleteObject failed");
+        r2Objects.delete(key);
+        return {};
+      }
+      return {};
+    });
+
+    process.env.ATTACHMENT_STORAGE = "r2";
+    process.env.R2_ACCOUNT_ID = "test-account";
+    process.env.R2_ACCESS_KEY_ID = "test-key";
+    process.env.R2_SECRET_ACCESS_KEY = "test-secret";
+    process.env.R2_BUCKET_NAME = "test-bucket";
+
+    const admin = await createActor("r2-admin");
+    const { workspaceId, projectId, issueId } = await seedWorkspaceIssue(admin, []);
+    const { testApp, cleanup } = createTestUploadApp();
+    const base = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/attachments`;
+    try {
+      // 1. Successful R2 upload, download, and delete
+      const uploadRes = await request(testApp)
+        .post(base)
+        .set("Origin", WEB_ORIGIN)
+        .set("Cookie", admin.cookie)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .attach("file", PNG_BYTES, "r2-ok.png")
+        .expect(201);
+      const attId = uploadRes.body.data.attachment.id as string;
+      expect(r2Objects.size).toBe(1);
+
+      const dlRes = await request(testApp)
+        .get(`${base}/${attId}/download`)
+        .set("Cookie", admin.cookie)
+        .expect(200);
+      expect(Buffer.from(dlRes.body)).toEqual(PNG_BYTES);
+
+      // 2. Missing R2 object (NoSuchKey) -> 404 RESOURCE_NOT_FOUND
+      r2Objects.clear();
+      const missingRes = await request(testApp)
+        .get(`${base}/${attId}/download`)
+        .set("Cookie", admin.cookie)
+        .expect(404);
+      expect(JSON.parse(Buffer.from(missingRes.body).toString("utf8")).error.code).toBe("RESOURCE_NOT_FOUND");
+
+      // 3. DeleteObject failure -> DB record deleted, 200 returned (logged safely)
+      failDelete = true;
+      await request(testApp)
+        .delete(`${base}/${attId}`)
+        .set("Origin", WEB_ORIGIN)
+        .set("Cookie", admin.cookie)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+      expect(await db!.collection("attachments").countDocuments({ issueId: new ObjectId(issueId) })).toBe(0);
+      failDelete = false;
+
+      // 4. PutObject failure -> 500 + MongoDB record & quota rolled back
+      failPut = true;
+      await request(testApp)
+        .post(base)
+        .set("Origin", WEB_ORIGIN)
+        .set("Cookie", admin.cookie)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .attach("file", PNG_BYTES, "r2-fail.png")
+        .expect(500);
+      expect(await db!.collection("attachments").countDocuments({ issueId: new ObjectId(issueId) })).toBe(0);
+      const ws = await db!.collection("workspaces").findOne({ _id: new ObjectId(workspaceId) });
+      expect(ws?.attachmentBytesUsed).toBe(0);
+    } finally {
+      delete process.env.ATTACHMENT_STORAGE;
+      delete process.env.R2_ACCOUNT_ID;
+      delete process.env.R2_ACCESS_KEY_ID;
+      delete process.env.R2_SECRET_ACCESS_KEY;
+      delete process.env.R2_BUCKET_NAME;
+      sendSpy.mockRestore();
+      await cleanup();
+    }
+  }, 30_000);
 });

@@ -56,6 +56,7 @@ BugTrack is a local-first, multi-workspace issue tracker with role-based access 
    - `OLLAMA_BASE_URL=http://127.0.0.1:11434`
    - `OLLAMA_MODEL=qwen3.5:4b`
    - `OLLAMA_TIMEOUT_MS=120000`
+   - `ATTACHMENT_STORAGE=local` (set to `r2` with `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME` for Cloudflare R2)
 
 3. **Start local MongoDB (port 27018) and Mailpit (ports 1025 / 8025):**
    ```powershell
