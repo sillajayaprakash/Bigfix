@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   createIssueSchema,
   issueListQuerySchema,
@@ -591,52 +592,72 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           return;
         }
 
-        const apiKey = process.env.OPENAI_API_KEY?.trim();
-        const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
-        if (apiKey) {
-          try {
-            const aiRes = await fetch(
-              "https://api.openai.com/v1/chat/completions",
-              {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${apiKey}`,
-                },
-                body: JSON.stringify({
-                  model,
-                  messages: [
-                    {
-                      role: "system",
-                      content:
-                        "Write concise plain-text numbered reproduction steps for a bug report.",
-                    },
-                    {
-                      role: "user",
-                      content: `Title: ${rawTitle}\nDescription: ${cleanDesc || "None"}`,
-                    },
-                  ],
-                  max_tokens: 300,
-                }),
+        const ollamaBaseUrl = (
+          process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434"
+        ).replace(/\/$/, "");
+        const ollamaModel = process.env.OLLAMA_MODEL?.trim() || "llama3.2";
+        const ollamaTimeoutMs = Math.min(
+          300_000,
+          Math.max(
+            5_000,
+            Number.parseInt(process.env.OLLAMA_TIMEOUT_MS ?? "", 10) || 120_000,
+          ),
+        );
+        try {
+          const aiRes = await fetch(`${ollamaBaseUrl}/api/chat`, {
+            method: "POST",
+            signal: AbortSignal.timeout(ollamaTimeoutMs),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: ollamaModel,
+              stream: false,
+              think: false,
+              options: {
+                num_predict: 250,
+                temperature: 0.2,
               },
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "Write concise plain-text steps to REPRODUCE the reported issue ONLY. Format: optional 'Preconditions:' line, numbered user actions/observable system interactions (1., 2., ...), 'Expected result:', and 'Actual result:' (only if stated). Base strictly on the title/description; use placeholders instead of inventing data, and note missing info. NEVER suggest feature implementation, ML training plans, code changes, architecture, or root-cause analysis.",
+                },
+                {
+                  role: "user",
+                  content: `Title: ${rawTitle}\nDescription: ${cleanDesc || "None"}`,
+                },
+              ],
+            }),
+          });
+          if (aiRes.ok) {
+            const aiBody = (await aiRes.json()) as {
+              done?: boolean;
+              done_reason?: string;
+              message?: { content?: string };
+            };
+            const content = aiBody.message?.content?.trim();
+            const isComplete =
+              aiBody.done !== false && aiBody.done_reason !== "length";
+            const hasNumberedSteps = Boolean(
+              content && /^\s*1\.\s+/m.test(content),
             );
-            if (aiRes.ok) {
-              const aiBody = (await aiRes.json()) as {
-                choices?: Array<{ message?: { content?: string } }>;
-              };
-              const content = aiBody.choices?.[0]?.message?.content?.trim();
-              if (content) {
-                response.status(200).json({
-                  success: true,
-                  message: "Reproduction draft generated.",
-                  data: { draft: content, source: "openai", model },
-                });
-                return;
-              }
+            const looksLikeDevPlan = Boolean(
+              content &&
+                /\b(train a machine learning|implement the model|collect historical bug|architecture recommendation)\b/i.test(
+                  content,
+                ),
+            );
+            if (content && isComplete && hasNumberedSteps && !looksLikeDevPlan) {
+              response.status(200).json({
+                success: true,
+                message: "Reproduction draft generated.",
+                data: { draft: content, source: "ollama", model: ollamaModel },
+              });
+              return;
             }
-          } catch {
-            // Fall back to deterministic rules
           }
+        } catch {
+          // Fall back to deterministic rules
         }
 
         const draft = [
@@ -1273,6 +1294,340 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         response.status(200).json({
           success: true,
           data: { issue: toIssueDto(archived ?? existing) },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  // POST /workspaces/:workspaceId/projects/:projectId/issues/:issueId/ai-analyze
+  router.post(
+    "/workspaces/:workspaceId/projects/:projectId/issues/:issueId/ai-analyze",
+    authenticate,
+    requireCsrf,
+    async (request, response, next) => {
+      try {
+        const auth = getAuthContext(response);
+        if (!auth) {
+          sendError(response, 401, "UNAUTHORIZED", "Authentication required.");
+          return;
+        }
+        const workspaceId = parseObjectId(request.params.workspaceId);
+        const projectId = parseObjectId(request.params.projectId);
+        const issueId = parseObjectId(request.params.issueId);
+        if (!workspaceId || !projectId || !issueId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const membership = await memberships.findOne({
+          workspaceId,
+          userId: auth.user._id,
+        });
+        if (!membership) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const project = await projects.findOne({
+          _id: projectId,
+          workspaceId,
+        });
+        if (!project) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        const issue = await issues.findOne({
+          _id: issueId,
+          workspaceId: project.workspaceId,
+          projectId: project._id,
+        });
+        if (!issue) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const ollamaBaseUrl = (
+          process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434"
+        ).replace(/\/$/, "");
+        const model = process.env.OLLAMA_MODEL?.trim() || "llama3.2";
+        const recentComments = await db
+          .collection<{ body?: string; deletedAt?: Date | null }>("comments")
+          .find({
+            workspaceId: project.workspaceId,
+            issueId: issue._id,
+            deletedAt: null,
+          })
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .toArray();
+
+        const commentContext = recentComments
+          .map((c) => (typeof c.body === "string" ? c.body.slice(0, 300) : ""))
+          .filter(Boolean)
+          .join("\n- ");
+
+        const ollamaTimeoutMs = Math.min(
+          300_000,
+          Math.max(
+            5_000,
+            Number.parseInt(process.env.OLLAMA_TIMEOUT_MS ?? "", 10) || 120_000,
+          ),
+        );
+        let aiRes: globalThis.Response;
+        try {
+          aiRes = await fetch(`${ollamaBaseUrl}/api/chat`, {
+            method: "POST",
+            signal: AbortSignal.timeout(ollamaTimeoutMs),
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              stream: false,
+              think: false,
+              format: "json",
+              options: {
+                num_predict: 950,
+                temperature: 0.2,
+              },
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are a practical AI debugging assistant. Return ONLY valid JSON with no intro or repetition. Never invent device details, error messages, or reproduction results. Keys: summary (1-2 sentences), evidenceFromIssue (string[], max 4 ONLY facts explicitly stated in the report; never convert assumptions into evidence; if unavailable use 'Not specified in the issue report.'), missingInformation (string[], max 4 specific diagnostic questions, never empty strings), likelyRootCause (max 2 realistic, unverified hypotheses grounded in the issue—for mobile/UI click failures prefer standard pointer/click event debugging such as event propagation, overlays, disabled state, and pointer-events; never recommend touchstart/duplicate click handlers or viewport meta tags unless evidenced; each MUST include why plausible and a specific verification step), debuggingSteps (string[], max 4 practical steps—never tell users to press F12 on physical mobile devices or remove all CSS; use Chrome DevTools remote debugging, isolated CSS overrides, console errors, network requests/HTTP status codes, and desktop vs mobile comparison), suggestedSolution (max 3 items separating 'Diagnostic actions:' (experiments) from 'Conditional fixes:' (production fixes—every conditional fix MUST reference the hypothesis and evidence that would justify it; never prescribe specific CSS changes unless evidenced)), suggestedTestCases (string[], max 3 items—never recommend removing all CSS), confidence (number 0-100, explicitly subjective and evidence-based), confidenceReasoning (1 short sentence explaining what missing info limits confidence, matching the numeric score; never say 'High confidence' if <= 75).",
+                },
+                {
+                  role: "user",
+                  content: [
+                    `Title: ${issue.title.slice(0, 200)}`,
+                    `Priority: ${issue.priority}`,
+                    `Category: ${issue.category}`,
+                    `Status: ${issue.status}`,
+                    `Description: ${(issue.description || "None").slice(0, 2000)}`,
+                    commentContext ? `Recent Comments:\n- ${commentContext}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                },
+              ],
+            }),
+          });
+        } catch (err) {
+          const isTimeout =
+            err instanceof Error &&
+            (err.name === "TimeoutError" || err.name === "AbortError");
+          sendError(
+            response,
+            isTimeout ? 504 : 503,
+            isTimeout ? "AI_TIMEOUT" : "AI_UNAVAILABLE",
+            isTimeout
+              ? "Local Ollama request timed out."
+              : `Local Ollama server is not reachable at ${ollamaBaseUrl}. Start Ollama and run: ollama pull ${model}`,
+          );
+          return;
+        }
+
+        if (!aiRes.ok) {
+          const errMessage =
+            aiRes.status === 404
+              ? `Ollama model "${model}" is not installed. Run: ollama pull ${model}`
+              : "Local Ollama provider returned an error.";
+          sendError(
+            response,
+            aiRes.status === 404 ? 503 : 502,
+            aiRes.status === 404 ? "AI_MODEL_NOT_FOUND" : "AI_PROVIDER_ERROR",
+            errMessage,
+          );
+          return;
+        }
+
+        const aiBody = (await aiRes.json()) as {
+          done?: boolean;
+          done_reason?: string;
+          prompt_eval_count?: number;
+          eval_count?: number;
+          message?: { content?: string };
+        };
+        console.info("Ollama ai-analyze metadata", {
+          done: aiBody.done,
+          done_reason: aiBody.done_reason,
+          prompt_eval_count: aiBody.prompt_eval_count,
+          eval_count: aiBody.eval_count,
+        });
+        if (aiBody.done === false || aiBody.done_reason === "length") {
+          sendError(
+            response,
+            502,
+            "AI_INCOMPLETE_RESPONSE",
+            "Ollama response was truncated before completion.",
+          );
+          return;
+        }
+        const rawContent = aiBody.message?.content?.trim();
+        if (!rawContent) {
+          sendError(
+            response,
+            502,
+            "AI_INVALID_RESPONSE",
+            "Ollama returned an empty response.",
+          );
+          return;
+        }
+
+        const cleanedJson = rawContent
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+
+        let parsedRaw: unknown;
+        try {
+          parsedRaw = JSON.parse(cleanedJson);
+        } catch {
+          sendError(
+            response,
+            502,
+            "AI_INVALID_RESPONSE",
+            "Ollama returned invalid JSON.",
+          );
+          return;
+        }
+
+        const nonEmptyCompleteText = z
+          .string()
+          .trim()
+          .min(1)
+          .refine((val) => !/(?:^|\n)\s*[-*•]\s*$/.test(val), {
+            message: "Unfinished bullet point",
+          });
+
+        const stringOrBullets = z.union([
+          nonEmptyCompleteText,
+          z
+            .array(nonEmptyCompleteText)
+            .min(1)
+            .max(3)
+            .transform((arr) => arr.join("\n")),
+        ]);
+
+        const structuredRootCauseSchema = z
+          .array(
+            z.object({
+              hypothesis: nonEmptyCompleteText,
+              unverified: z.boolean().optional(),
+              verified_status: z.string().trim().optional(),
+              whyPlausible: nonEmptyCompleteText.optional(),
+              why_plausible: nonEmptyCompleteText.optional(),
+              debuggingStepCheck: nonEmptyCompleteText.optional(),
+              debugging_step_check: nonEmptyCompleteText.optional(),
+            }),
+          )
+          .min(1)
+          .max(3)
+          .transform((arr) =>
+            arr
+              .map((item) => {
+                const status =
+                  item.unverified === false ? "Partially verified" : "Unverified hypothesis";
+                const why = item.whyPlausible ?? item.why_plausible;
+                const check = item.debuggingStepCheck ?? item.debugging_step_check;
+                return [
+                  `• [${status}] ${item.hypothesis}`,
+                  why ? `  Why plausible: ${why}` : "",
+                  check ? `  Verify: ${check}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n");
+              })
+              .join("\n\n"),
+          );
+
+        const structuredSolutionSchema = z
+          .array(
+            z.object({
+              type: nonEmptyCompleteText,
+              items: z.array(nonEmptyCompleteText).max(5),
+            }),
+          )
+          .min(1)
+          .max(4)
+          .refine((arr) => arr.some((group) => group.items.length > 0), {
+            message: "At least one solution or diagnostic action is required",
+          })
+          .transform((arr) =>
+            arr
+              .map((group) => {
+                const heading = group.type.endsWith(":") ? group.type : `${group.type}:`;
+                const bullets =
+                  group.items.length > 0
+                    ? group.items.map((item) => `- ${item}`).join("\n")
+                    : "- None until diagnosis confirms the root cause.";
+                return `${heading}\n${bullets}`;
+              })
+              .join("\n\n"),
+          );
+
+        const filteredStringArray = (maxItems: number) =>
+          z
+            .array(z.string().trim())
+            .transform((arr) =>
+              arr
+                .filter((s) => s.length > 0 && !/^[-*•]+$/.test(s))
+                .slice(0, maxItems),
+            );
+
+        const aiAnalysisSchema = z.object({
+          summary: nonEmptyCompleteText,
+          evidenceFromIssue: filteredStringArray(4).optional(),
+          missingInformation: filteredStringArray(4).optional(),
+          likelyRootCause: z.union([stringOrBullets, structuredRootCauseSchema]),
+          debuggingSteps: filteredStringArray(4).optional(),
+          suggestedSolution: z.union([stringOrBullets, structuredSolutionSchema]),
+          suggestedTestCases: z.array(nonEmptyCompleteText).min(1).max(3),
+          confidence: z.preprocess(
+            (val) =>
+              typeof val === "string" ? Number(val.replace(/%/g, "").trim()) : val,
+            z.number().finite().min(0).max(100),
+          ),
+          confidenceReasoning: nonEmptyCompleteText,
+        }).superRefine((data, ctx) => {
+          if (data.confidence <= 75 && /high confidence/i.test(data.confidenceReasoning)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["confidenceReasoning"],
+              message: "Confidence reasoning must not claim high confidence when score <= 75.",
+            });
+          }
+        });
+
+        const validated = aiAnalysisSchema.safeParse(parsedRaw);
+        if (!validated.success) {
+          console.warn(
+            "Ollama ai-analyze Zod validation failed",
+            validated.error.issues.map((iss) => ({
+              path: iss.path.join("."),
+              code: iss.code,
+              expected: "expected" in iss ? iss.expected : undefined,
+              received: "received" in iss ? iss.received : undefined,
+            })),
+          );
+          sendError(
+            response,
+            502,
+            "AI_INVALID_RESPONSE",
+            "Ollama returned an incomplete or invalid analysis structure.",
+          );
+          return;
+        }
+
+        response.status(200).json({
+          success: true,
+          message: "AI analysis generated.",
+          data: {
+            source: "ollama",
+            model,
+            disclaimer: "AI-generated suggestion — not a verified fact.",
+            analysis: validated.data,
+          },
         });
       } catch (error) {
         next(error);

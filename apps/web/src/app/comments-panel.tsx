@@ -210,9 +210,9 @@ export function CommentsPanel({
         <p className={styles.muted}>No comments yet.</p>
       ) : (
         <div style={{ display: "grid", gap: "0.5rem", marginBottom: "0.75rem" }}>
-          {comments.map((c) => (
+          {comments.map((c, idx) => (
             <div
-              key={c.id}
+              key={c.id ?? idx}
               style={{
                 padding: "0.6rem",
                 border: "1px solid var(--border, #2a2f3a)",
@@ -273,8 +273,8 @@ export function CommentsPanel({
                   )
                 }
               >
-                {members.map((m) => (
-                  <option key={m.userId} value={m.userId}>
+                {members.map((m, idx) => (
+                  <option key={m.userId ?? `${m.email}-${idx}`} value={m.userId}>
                     {m.name} ({m.email})
                   </option>
                 ))}
@@ -316,8 +316,8 @@ export function CommentsPanel({
           <p className={styles.muted}>No notifications.</p>
         ) : (
           <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.25rem" }}>
-            {notifications.slice(0, 5).map((n) => (
-              <li key={n.id} style={{ marginBottom: "0.25rem" }}>
+            {notifications.slice(0, 5).map((n, idx) => (
+              <li key={n.id ?? `${n.title}-${idx}`} style={{ marginBottom: "0.25rem" }}>
                 <strong>{n.title}</strong> — {n.message}{" "}
                 {!n.readAt && <span className={styles.badge}>New</span>}
               </li>

@@ -962,7 +962,9 @@ export default function WorkspaceDashboard({
               </svg>
             </button>
             <div>
-              <p className={styles.eyebrow}>BUGTRACK · WORKSPACES</p>
+              <p className={styles.eyebrow}>
+                BugTrack / {activeSection.replace(/-/g, " ")}
+              </p>
               <div className={styles.topbarTitleRow}>
                 <h1>{workspace?.name ?? "Your workspaces"}</h1>
                 {workspace && (

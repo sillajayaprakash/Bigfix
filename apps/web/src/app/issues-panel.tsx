@@ -130,6 +130,32 @@ export function IssuesPanel({
 }: IssuesPanelProps) {
   const [issues, setIssues] = useState<IssueRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiResult, setAiResult] = useState<{
+    disclaimer: string;
+    model: string;
+    analysis: {
+      summary?: string;
+      evidenceFromIssue?: string[];
+      missingInformation?: string[];
+      likelyRootCause?: string;
+      debuggingSteps?: string[];
+      potentialCauses?: string[];
+      suggestedSolution?: string;
+      suggestedTestCases?: string[];
+      fixRecommendation?: {
+        technicalProblem?: string;
+        suggestedFix?: string;
+        codeSnippet?: string;
+        regressionTests?: string[];
+        risksAndAssumptions?: string;
+      };
+      suggestedCategory?: { category?: string; reason?: string };
+      confidence?: string;
+      confidenceReasoning?: string;
+    };
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -551,6 +577,34 @@ export function IssuesPanel({
       setError("Network error while archiving issue.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleAnalyzeWithAi() {
+    if (!selectedIssue || aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${selectedIssue.id}/ai-analyze`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setAiError(body.error?.message ?? body.message ?? "AI analysis failed.");
+        return;
+      }
+      setAiResult(body.data);
+    } catch {
+      setAiError("Network error while running AI analysis.");
+    } finally {
+      setAiLoading(false);
     }
   }
 
@@ -1065,8 +1119,20 @@ export function IssuesPanel({
                   marginBottom: "0.5rem",
                 }}
               >
-                <div className={styles.muted}>
-                  {activityDays}-Day Activity (Created vs Resolved)
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <div className={styles.muted}>
+                    {activityDays}-Day Activity (Created vs Resolved)
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", fontSize: "0.75rem" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", color: "#94a3b8" }}>
+                      <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#60a5fa", display: "inline-block" }} />
+                      Created
+                    </span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", color: "#94a3b8" }}>
+                      <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#34d399", display: "inline-block" }} />
+                      Resolved
+                    </span>
+                  </div>
                 </div>
                 <div className={ui.segmentedTabs} role="group" aria-label="Activity date range">
                   {([7, 14, 30] as const).map((days) => (
@@ -1672,6 +1738,142 @@ export function IssuesPanel({
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+
+          <div
+            style={{
+              marginTop: "1rem",
+              padding: "1rem",
+              border: "1px solid var(--info-border)",
+              borderRadius: "10px",
+              background: "var(--surface-card)",
+              display: "grid",
+              gap: "0.75rem",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                <h5 style={{ margin: 0 }}>AI Analysis</h5>
+                {aiResult?.analysis.confidence !== undefined && (
+                  <span className={ui.statusBadge}>
+                    {aiResult.analysis.confidence}% confidence
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className={`${ui.button} ${ui.primaryButton}`}
+                disabled={aiLoading}
+                onClick={() => void handleAnalyzeWithAi()}
+              >
+                {aiLoading ? "Analyzing..." : aiResult ? "Re-analyze with AI" : "Analyze with AI"}
+              </button>
+            </div>
+            {aiError && (
+              <div className={styles.errorBanner} role="alert" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                <span>{aiError}</span>
+                <button type="button" className={styles.secondaryButton} onClick={() => void handleAnalyzeWithAi()}>
+                  Retry
+                </button>
+              </div>
+            )}
+            {aiResult && (
+              <div style={{ display: "grid", gap: "0.75rem", fontSize: "0.88rem" }}>
+                <div style={{ color: "#fbbf24", fontSize: "0.82rem", fontWeight: 500 }}>
+                  {aiResult.disclaimer}
+                </div>
+                {aiResult.analysis.summary && (
+                  <div>
+                    <strong>Issue Understanding</strong>
+                    <p style={{ margin: "0.25rem 0 0" }}>{aiResult.analysis.summary}</p>
+                  </div>
+                )}
+                {(() => {
+                  const evidenceItems = (aiResult.analysis.evidenceFromIssue ?? []).filter(
+                    (s) => s.trim().length > 0,
+                  );
+                  if (evidenceItems.length === 0) return null;
+                  return (
+                    <div>
+                      <strong>Evidence from Issue</strong>
+                      <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.2rem" }}>
+                        {evidenceItems.map((ev, i) => <li key={i}>{ev}</li>)}
+                      </ul>
+                    </div>
+                  );
+                })()}
+                {(() => {
+                  const missingItems = (aiResult.analysis.missingInformation ?? []).filter(
+                    (s) => s.trim().length > 0,
+                  );
+                  return (
+                    <details>
+                      <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+                        Missing Information ({missingItems.length})
+                      </summary>
+                      {missingItems.length === 0 ? (
+                        <p className={styles.muted} style={{ margin: "0.35rem 0 0" }}>
+                          No additional information identified.
+                        </p>
+                      ) : (
+                        <ul style={{ margin: "0.35rem 0 0", paddingLeft: "1.2rem" }}>
+                          {missingItems.map((mi, i) => <li key={i}>{mi}</li>)}
+                        </ul>
+                      )}
+                    </details>
+                  );
+                })()}
+                {aiResult.analysis.likelyRootCause && (
+                  <div>
+                    <strong>Possible Root Causes (Hypotheses)</strong>
+                    <p style={{ margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }}>{aiResult.analysis.likelyRootCause}</p>
+                  </div>
+                )}
+                {(() => {
+                  const debugItems = (aiResult.analysis.debuggingSteps ?? []).filter(
+                    (s) => s.trim().length > 0,
+                  );
+                  if (debugItems.length === 0) return null;
+                  return (
+                    <details open>
+                      <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+                        Debugging Steps ({debugItems.length})
+                      </summary>
+                      <ol style={{ margin: "0.35rem 0 0", paddingLeft: "1.25rem" }}>
+                        {debugItems.map((step, i) => <li key={i}>{step}</li>)}
+                      </ol>
+                    </details>
+                  );
+                })()}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
+                  {aiResult.analysis.suggestedSolution && (
+                    <div>
+                      <strong>Suggested Solutions</strong>
+                      <p style={{ margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }}>{aiResult.analysis.suggestedSolution}</p>
+                    </div>
+                  )}
+                  {(() => {
+                    const testCases = (aiResult.analysis.suggestedTestCases ?? []).filter(
+                      (s) => s.trim().length > 0,
+                    );
+                    if (testCases.length === 0) return null;
+                    return (
+                      <div>
+                        <strong>Suggested Test Cases</strong>
+                        <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.2rem" }}>
+                          {testCases.map((tc, i) => <li key={i}>{tc}</li>)}
+                        </ul>
+                      </div>
+                    );
+                  })()}
+                </div>
+                {aiResult.analysis.confidenceReasoning && (
+                  <p className={styles.muted} style={{ margin: 0 }}>
+                    {aiResult.analysis.confidenceReasoning}
+                  </p>
+                )}
+              </div>
             )}
           </div>
 

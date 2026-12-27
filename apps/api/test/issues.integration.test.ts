@@ -716,4 +716,314 @@ describe("Phase 4 issues", () => {
     expect(res.body.data.source).toBe("rules");
     expect(res.body.data.draft).toContain("Crash on save");
   });
+
+  it("validates Ollama ai-analyze responses (valid, truncated, malformed JSON, incomplete bullets, invalid confidence)", async () => {
+    const admin = await createActor("ai-admin");
+    const outsider = await createActor("ai-outsider");
+    const { workspaceId, projectId } = await seedWorkspaceProject(
+      admin,
+      "AI WS",
+      "ACTIVE",
+    );
+
+    const createRes = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues`)
+      .set("Cookie", admin.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "Form submit fails on mobile",
+        description: "Tapping Submit does nothing on 360px viewport.",
+        type: "BUG",
+        category: "ISSUES_WORKFLOWS",
+        priority: "HIGH",
+        severity: "MAJOR",
+      })
+      .expect(201);
+    const issueId = createRes.body.data.issue.id as string;
+
+    // Non-member gets 404
+    await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+      .set("Cookie", outsider.cookie)
+      .set("Origin", WEB_ORIGIN)
+      .set("X-CSRF-Token", outsider.csrfToken)
+      .expect(404);
+
+    const origFetch = globalThis.fetch;
+    try {
+      // 1. Truncated response
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: false,
+            done_reason: "length",
+            message: { content: '{"summary":"Partial' },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const truncRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(truncRes.body.error.code).toBe("AI_INCOMPLETE_RESPONSE");
+
+      // 2. Malformed JSON
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: { content: "not-json" },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const badJsonRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(badJsonRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
+      // 3. Incomplete bullet point
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Form submit fails.",
+                likelyRootCause: "Hypothesis: handler blocked.\n-",
+                suggestedSolution: ["Inspect submit handler."],
+                suggestedTestCases: ["Test submit on 360px."],
+                confidence: 70,
+                confidenceReasoning: "Based on description.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const bulletRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(bulletRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
+      // 4. Invalid confidence (>100)
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Form submit fails.",
+                likelyRootCause: "Hypothesis: handler blocked.",
+                suggestedSolution: "Inspect submit handler.",
+                suggestedTestCases: ["Test submit on 360px."],
+                confidence: 150,
+                confidenceReasoning: "Based on description.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const confRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(confRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
+      // 5. Valid complete response
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Form submit fails on 360px viewport.",
+                evidenceFromIssue: ["Tapping Submit does nothing on 360px viewport."],
+                missingInformation: ["Browser name and version", "Console errors"],
+                likelyRootCause: "Hypothesis: overlapping element or disabled submit handler.",
+                debuggingSteps: ["Inspect submit button at 360px in DevTools.", "Check console for JS errors."],
+                suggestedSolution: ["Check button z-index on 360px.", "Verify form onSubmit."],
+                suggestedTestCases: ["Submit form at 360px.", "Verify no overlay blocks button."],
+                confidence: 80,
+                confidenceReasoning: "Subjective estimate based on reported 360px symptom.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const okRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+      expect(okRes.body.data.source).toBe("ollama");
+      expect(okRes.body.data.analysis.confidence).toBe(80);
+
+      // 5b. Confidence <= 75 claiming "High confidence" -> 502 AI_INVALID_RESPONSE
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Form submit fails on 360px viewport.",
+                evidenceFromIssue: ["Tapping Submit does nothing on 360px viewport."],
+                missingInformation: ["Browser name and version"],
+                likelyRootCause: "Hypothesis: overlapping element.",
+                debuggingSteps: ["Inspect submit button at 360px in DevTools."],
+                suggestedSolution: "Diagnostic actions: inspect button. Conditional fixes: adjust z-index if overlapped.",
+                suggestedTestCases: ["Submit form at 360px."],
+                confidence: 70,
+                confidenceReasoning: "High confidence based on limited details.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const mismatchedConfRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(mismatchedConfRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
+      // 5c. Structured Ollama objects for likelyRootCause and suggestedSolution -> 200 normalized
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                evidenceFromIssue: ["Clicking login on mobile does nothing."],
+                missingInformation: ["Which mobile browser version?"],
+                likelyRootCause: [
+                  {
+                    hypothesis: "Event listener is blocked by an overlay.",
+                    unverified: true,
+                    whyPlausible: "Silent failure with no error message.",
+                    debuggingStepCheck: "Inspect button hit target in mobile DevTools.",
+                  },
+                ],
+                debuggingSteps: ["Inspect button in mobile DevTools."],
+                suggestedSolution: [
+                  {
+                    type: "Diagnostic actions",
+                    items: ["Check console for uncaught errors."],
+                  },
+                  {
+                    type: "Conditional fixes",
+                    items: ["If DevTools confirms an overlay blocks pointer-events, adjust the overlay's z-index/pointer-events."],
+                  },
+                ],
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence because browser logs are missing.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const structuredRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+      expect(structuredRes.body.data.analysis.likelyRootCause).toContain("[Unverified hypothesis]");
+      expect(structuredRes.body.data.analysis.likelyRootCause).toContain("Verify:");
+      expect(structuredRes.body.data.analysis.suggestedSolution).toContain("Diagnostic actions:");
+      expect(structuredRes.body.data.analysis.suggestedSolution).toContain("Conditional fixes:");
+
+      // 5d. Malformed structured object (missing hypothesis) -> 502 AI_INVALID_RESPONSE
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                likelyRootCause: [{ unverified: true }],
+                suggestedSolution: [{ type: "Diagnostic actions", items: ["Check logs"] }],
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const badStructuredRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(badStructuredRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
+      // 6. Repro-draft rejects feature/ML plan and falls back to rules, accepts valid numbered steps
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content:
+                "1. Collect historical bug reports.\n2. Train a machine learning model.",
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const devPlanRepro = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/repro-draft`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .send({ title: "Submit button fails" })
+        .expect(200);
+      expect(devPlanRepro.body.data.source).toBe("rules");
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content:
+                "1. Open the form.\n2. Click Submit.\nExpected result: Form submits.",
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const validRepro = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/repro-draft`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .send({ title: "Submit button fails" })
+        .expect(200);
+      expect(validRepro.body.data.source).toBe("ollama");
+      expect(validRepro.body.data.draft).toContain("1. Open the form.");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

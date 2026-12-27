@@ -514,10 +514,8 @@
 
 .projectList {
   display: grid;
-  overflow: hidden;
-  border: 1px solid var(--border-default);
-  border-radius: 0.8rem;
-  background: var(--surface-card);
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.9rem;
 }
 
 .projectRow {

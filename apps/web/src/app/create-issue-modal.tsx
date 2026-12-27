@@ -259,79 +259,77 @@ export function CreateIssueModal({
             {error}
           </div>
         )}
-        <form onSubmit={handleSubmit} style={{ display: "grid", gap: "0.9rem" }}>
-          <label className={ui.field}>
-            <span className={ui.label}>Project *</span>
-            <select
-              className={ui.select}
-              required
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-            >
-              {activeProjects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.key} — {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1rem" }}>
+          <div className={ui.detailGrid}>
+            <div style={{ display: "grid", gap: "0.9rem" }}>
+              <label className={ui.field}>
+                <span className={ui.label}>Project *</span>
+                <select
+                  className={ui.select}
+                  required
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                >
+                  {activeProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.key} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-          <label className={ui.field}>
-            <span className={ui.label}>Title *</span>
-            <input
-              className={ui.input}
-              type="text"
-              required
-              autoFocus
-              maxLength={200}
-              placeholder="Short summary of the issue"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            {suggestedCategory && (
-              <span className={styles.muted} style={{ fontSize: "0.78rem" }}>
-                Suggested by keyword rules: {suggestedCategory}
-              </span>
-            )}
-          </label>
+              <label className={ui.field}>
+                <span className={ui.label}>Title *</span>
+                <input
+                  className={ui.input}
+                  type="text"
+                  required
+                  autoFocus
+                  maxLength={200}
+                  placeholder="Short summary of the issue"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+                {suggestedCategory && (
+                  <span className={styles.muted} style={{ fontSize: "0.78rem" }}>
+                    Suggested by keyword rules: {suggestedCategory}
+                  </span>
+                )}
+              </label>
 
-          <div className={ui.field}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "0.5rem",
-              }}
-            >
-              <span className={ui.label}>Description</span>
-              <button
-                type="button"
-                className={`${ui.button} ${ui.secondaryButton}`}
-                style={{ minHeight: "34px", padding: "4px 10px" }}
-                disabled={reproLoading}
-                onClick={() => void handleGenerateRepro()}
-              >
-                {reproLoading ? "Generating..." : "Generate repro steps"}
-              </button>
+              <div className={ui.field}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "0.5rem",
+                  }}
+                >
+                  <span className={ui.label}>Description</span>
+                  <button
+                    type="button"
+                    className={`${ui.button} ${ui.secondaryButton}`}
+                    style={{ minHeight: "34px", padding: "4px 10px" }}
+                    disabled={reproLoading}
+                    onClick={() => void handleGenerateRepro()}
+                  >
+                    {reproLoading ? "Generating..." : "Generate repro steps"}
+                  </button>
+                </div>
+                <textarea
+                  className={ui.textarea}
+                  rows={5}
+                  maxLength={5000}
+                  placeholder="Plain text details"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
             </div>
-            <textarea
-              className={ui.textarea}
-              rows={4}
-              maxLength={5000}
-              placeholder="Plain text details"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-              gap: "0.75rem",
-            }}
-          >
+            <div className={ui.detailProperties}>
+              <strong style={{ fontSize: "0.9rem" }}>Properties</strong>
             <label className={ui.field}>
               <span className={ui.label}>Priority</span>
               <select
@@ -379,6 +377,7 @@ export function CreateIssueModal({
                 ))}
               </select>
             </label>
+          </div>
           </div>
 
           {possibleDuplicates.length > 0 && (
