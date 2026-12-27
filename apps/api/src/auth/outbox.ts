@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createTransport } from "nodemailer";
+import { createSmtpTransport, isLoopbackSmtpHost, parseSmtpConfig } from "./smtp.js";
 import { type Db } from "mongodb";
 import { decryptSecret, hashToken } from "./crypto.js";
 import {
@@ -220,13 +220,14 @@ export function startVerificationEmailWorker(
     return () => undefined;
   }
 
-  const transport = createTransport({
+  const transport = createSmtpTransport({
     host: smtp.host,
     port: smtp.port ?? 1025,
     secure: smtp.secure,
-    ...(smtp.user && smtp.password
-      ? { auth: { user: smtp.user, pass: smtp.password } }
-      : {}),
+    user: smtp.user,
+    password: smtp.password,
+    from: smtp.from,
+    isLoopback: isLoopbackSmtpHost(smtp.host),
   });
   let dispatching = false;
 
@@ -265,27 +266,16 @@ export function startVerificationEmailWorker(
 export function parseSmtpConfiguration(
   env: NodeJS.ProcessEnv = process.env,
 ): SmtpConfiguration {
-  const port = env.SMTP_PORT ? Number(env.SMTP_PORT) : 1025;
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new Error("SMTP_PORT must be an integer from 1 through 65535.");
-  }
   if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
     throw new Error("SMTP_USER and SMTP_PASSWORD must be configured together.");
   }
-
-  const host = env.SMTP_HOST?.trim();
-  if (host && !["127.0.0.1", "localhost", "::1"].includes(host.toLowerCase())) {
-    throw new Error(
-      "SMTP_HOST must be loopback-only; hosted email is outside local Phase 1.",
-    );
-  }
-
+  const parsed = parseSmtpConfig(env);
   return {
-    ...(host ? { host } : {}),
-    port,
-    secure: env.SMTP_SECURE === "true",
-    ...(env.SMTP_USER ? { user: env.SMTP_USER } : {}),
-    ...(env.SMTP_PASSWORD ? { password: env.SMTP_PASSWORD } : {}),
-    from: env.MAIL_FROM?.trim() || "BugTrack <no-reply@localhost>",
+    ...(env.SMTP_HOST?.trim() ? { host: parsed.host } : {}),
+    port: parsed.port,
+    secure: parsed.secure,
+    ...(parsed.user ? { user: parsed.user } : {}),
+    ...(parsed.password ? { password: parsed.password } : {}),
+    from: parsed.from,
   };
 }

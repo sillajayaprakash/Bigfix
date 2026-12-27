@@ -10,7 +10,7 @@ import {
 import argon2 from "argon2";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { MongoServerError, ObjectId, type Db } from "mongodb";
-import nodemailer from "nodemailer";
+import { createSmtpTransport, isLoopbackSmtpHost } from "./smtp.js";
 import { Router, type Response } from "express";
 import {
   type InvitationDocument,
@@ -128,10 +128,12 @@ export function createSettingsRouter(
   ): Promise<boolean> {
     if (!options.smtp) return false;
     try {
-      const transporter = nodemailer.createTransport({
+      const transporter = createSmtpTransport({
         host: options.smtp.host,
         port: options.smtp.port,
         secure: options.smtp.secure,
+        from: options.smtp.from,
+        isLoopback: isLoopbackSmtpHost(options.smtp.host),
       });
       await transporter.sendMail({
         from: options.smtp.from,
