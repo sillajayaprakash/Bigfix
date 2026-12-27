@@ -104,6 +104,8 @@ async function startServer(): Promise<void> {
 void startServer().catch((error: unknown) => {
   console.error("API startup failed", {
     errorType: error instanceof Error ? error.name : "UnknownStartupError",
+    message: error instanceof Error ? error.message : String(error),
+    ...(error instanceof Error && error.stack ? { stack: error.stack } : {}),
   });
   process.exitCode = 1;
 });
