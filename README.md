@@ -23,35 +23,65 @@ BugTrack is a local-first, multi-workspace issue tracker with role-based access 
   - Notification bell with unread count and real-time updates over Socket.IO
 - **File Attachments**
   - Local-disk storage outside the repository with magic-byte / UTF-8 validation, atomic workspace & issue quota reservation, and safe download headers
+- **AI-Assisted Debugging (Local $0 Ollama)**
+  - **AI Analysis (`POST .../ai-analyze`):** Generates issue summary, explicit-fact evidence, missing-information diagnostic questions, unverified root-cause hypotheses with verification steps, diagnostic actions vs. conditional fixes, suggested test cases, and subjective confidence reasoning using local Ollama (`qwen3.5:4b`)
+  - **Reproduction-Step Drafts (`POST .../repro-draft`):** Generates editable numbered reproduction steps via local Ollama with automatic Free Rules fallback
 
 ## Tech Stack
 
 - **Frontend:** Next.js 16, React 19, TypeScript, CSS Modules
-- **Backend:** Express, TypeScript, MongoDB 8.0 (replica set for multi-document transactions), Socket.IO 4.8.4, Multer 2.5.0
+- **Backend:** Express, TypeScript, MongoDB 8.0 (replica set on port `27018` for multi-document transactions), Socket.IO 4.8.4, Multer 2.5.0
 - **Shared Contracts:** `@bugtrack/contracts` (`zod` schemas & shared types)
+- **Local AI:** Ollama (`http://127.0.0.1:11434`, default model `qwen3.5:4b`) with Free Rules fallback
 - **Testing:** Vitest, React Testing Library (`jsdom`), Supertest
 - **Local Email:** Mailpit (SMTP on `127.0.0.1:1025`, UI on `http://127.0.0.1:8025`)
 
-## Local Setup
+## Local Setup (Windows PowerShell)
+
+### Prerequisites
+- Node.js 24 (`>=24 <25`) with Corepack enabled (`corepack enable`)
+- MongoDB 8.0 (configured as a local replica set `rs0` on `127.0.0.1:27018`)
+- Mailpit (local SMTP & web inbox)
+- Ollama (optional for AI Analysis; Free Rules fallback works without it)
+
+### Step-by-Step
 
 1. **Install dependencies:**
-   ```bash
+   ```powershell
    corepack pnpm install
    ```
 
-2. **Start local MongoDB (port 27018) and Mailpit:**
-   ```bash
+2. **Configure environment variables (optional):**
+   Copy `apps/api/.env.example` to `apps/api/.env` and add the optional local Ollama variables if you want to customize them:
+   - `OLLAMA_BASE_URL=http://127.0.0.1:11434`
+   - `OLLAMA_MODEL=qwen3.5:4b`
+   - `OLLAMA_TIMEOUT_MS=120000`
+
+3. **Start local MongoDB (port 27018) and Mailpit (ports 1025 / 8025):**
+   ```powershell
    corepack pnpm db:start
    corepack pnpm mailpit:start
    ```
 
-3. **Run the web app and API in development:**
-   ```bash
+4. **Pull the local AI model (for AI Analysis):**
+   ```powershell
+   ollama pull qwen3.5:4b
+   ```
+
+5. **Run the web app and API in development:**
+   ```powershell
    corepack pnpm dev
    ```
    - Web app: `http://127.0.0.1:3000`
    - API: `http://127.0.0.1:4000`
    - Mailpit inbox: `http://127.0.0.1:8025`
+
+## Troubleshooting
+
+- **API tests fail with `MongoNetworkError: connect ETIMEDOUT 127.0.0.1:27018`:** Ensure the local MongoDB replica set is running (`corepack pnpm db:start`) before running `corepack pnpm test`.
+- **Registration or password-reset emails do not arrive:** Start Mailpit (`corepack pnpm mailpit:start`) and open `http://127.0.0.1:8025`.
+- **AI Analysis returns `503 AI_UNAVAILABLE`:** Start Ollama (`ollama serve`) and ensure `ollama pull qwen3.5:4b` has completed.
+- **Port `4000` or `3000` already in use:** Stop the existing dev server (`Ctrl+C`) before starting a new one.
 
 ## Running Tests & Checks
 
@@ -68,17 +98,17 @@ corepack pnpm build
 
 | Area | Original Idea | What Is Built | Status |
 | :--- | :--- | :--- | :--- |
+| AI Analysis | OpenAI / LLM | Local Ollama (`qwen3.5:4b`) with strict Zod validation & unverified-hypothesis guardrails | Built ($0 local) |
 | AI Categorization | OpenAI / LLM | Client-side keyword rules (`"Suggested by keyword rules"`); manual choice required | Built without AI |
 | Duplicate Detection | AI / semantic | Project-scoped MongoDB text index (`$text` on title & description, limit 5) | Built without AI |
-| Reproduction Steps | AI-generated | Editable draft generator (`POST .../repro-draft`, optional OpenAI or free rules) | Built (manual approval) |
+| Reproduction Steps | AI-generated | Editable draft generator (`POST .../repro-draft`, local Ollama or free rules) | Built ($0 local) |
 | Background Jobs | Redis / BullMQ | MongoDB-backed encrypted `outbox_events` (Redis is not used) | Replaced ($0 local) |
 | File Storage | AWS S3 | Local disk outside repo with magic-byte/UTF-8 validation & atomic quotas (AWS S3 is not used) | Replaced ($0 local) |
-| OpenAI Integration | Paid API | Not used | Deferred ($0 rule) |
+| Paid Cloud AI | OpenAI API | Replaced with free local Ollama (`qwen3.5:4b`) | Replaced ($0 local) |
 
 ## Known Limitations
 
 - **Malware scanning:** Deferred for uploaded attachments; files are validated by magic bytes / UTF-8 checks and served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
-- **AI features:** Deferred (`$0` local rule).
 - **Cloud hosting:** Deferred; configured for local `127.0.0.1` execution.
 
 ## Deferred Features
