@@ -171,11 +171,16 @@ export async function dispatchVerificationEmailOnce(
     );
 
     if (update.modifiedCount === 1) {
+      const errObj = error as { name?: string; code?: string; message?: string };
       console.error("Verification email delivery failed", {
         outboxEventId: event._id.toString(),
         attempt: attempts,
         terminal: isTerminal,
         errorType: error instanceof Error ? error.name : "UnknownDeliveryError",
+        ...(errObj?.code ? { code: errObj.code } : {}),
+        ...(errObj?.message
+          ? { message: errObj.message.replace(/https?:\/\/\S+/gi, "[redacted-url]").slice(0, 200) }
+          : {}),
       });
     }
 

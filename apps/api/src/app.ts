@@ -13,6 +13,9 @@ export function createApp(
   releaseRouter?: Router,
 ) {
   const app = express();
+  if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
 
   app.disable("x-powered-by");
   app.use(

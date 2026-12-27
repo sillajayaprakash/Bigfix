@@ -143,8 +143,13 @@ export function createSettingsRouter(
       });
       return true;
     } catch (error) {
+      const errObj = error as { code?: string; message?: string };
       console.error("Settings email send failed", {
         errorType: error instanceof Error ? error.name : "UnknownMailError",
+        ...(errObj?.code ? { code: errObj.code } : {}),
+        ...(errObj?.message
+          ? { message: errObj.message.replace(/https?:\/\/\S+/gi, "[redacted-url]").slice(0, 200) }
+          : {}),
       });
       return false;
     }
