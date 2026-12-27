@@ -1805,7 +1805,7 @@ export function IssuesPanel({
                 })()}
                 {(() => {
                   const missingItems = (aiResult.analysis.missingInformation ?? []).filter(
-                    (s) => s.trim().length > 0,
+                    (s) => s.trim().length > 0 && !/^(?:[-*•]+|\d+[.)])$/.test(s.trim()),
                   );
                   return (
                     <details>

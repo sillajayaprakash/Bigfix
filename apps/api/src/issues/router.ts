@@ -1394,7 +1394,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
                 {
                   role: "system",
                   content:
-                    "You are a practical AI debugging assistant. Return ONLY valid JSON with no intro or repetition. Never invent device details, error messages, or reproduction results. Keys: summary (1-2 sentences), evidenceFromIssue (string[], max 4 ONLY facts explicitly stated in the report; never convert assumptions into evidence; if unavailable use 'Not specified in the issue report.'), missingInformation (string[], max 4 specific diagnostic questions, never empty strings), likelyRootCause (max 2 realistic, unverified hypotheses grounded in the issue—for mobile/UI click failures prefer standard pointer/click event debugging such as event propagation, overlays, disabled state, and pointer-events; never recommend touchstart/duplicate click handlers or viewport meta tags unless evidenced; each MUST include why plausible and a specific verification step), debuggingSteps (string[], max 4 practical steps—never tell users to press F12 on physical mobile devices or remove all CSS; use Chrome DevTools remote debugging, isolated CSS overrides, console errors, network requests/HTTP status codes, and desktop vs mobile comparison), suggestedSolution (max 3 items separating 'Diagnostic actions:' (experiments) from 'Conditional fixes:' (production fixes—every conditional fix MUST reference the hypothesis and evidence that would justify it; never prescribe specific CSS changes unless evidenced)), suggestedTestCases (string[], max 3 items—never recommend removing all CSS), confidence (number 0-100, explicitly subjective and evidence-based), confidenceReasoning (1 short sentence explaining what missing info limits confidence, matching the numeric score; never say 'High confidence' if <= 75).",
+                    "You are a practical AI debugging assistant. Return ONLY valid JSON with no intro or repetition. Never invent device details, error messages, or reproduction results. Keys: summary (1-2 sentences), evidenceFromIssue (string[], max 4 ONLY facts explicitly stated in the report; never convert assumptions into evidence; if unavailable use 'Not specified in the issue report.'), missingInformation (string[], max 4 specific, non-empty diagnostic questions), likelyRootCause (max 2 realistic, unverified hypotheses grounded in the issue—for mobile/UI click failures prefer standard click/pointer propagation, overlays, disabled state, and JS/network errors; never suggest touchstart, pointerdown, touch-action, or additional event handlers unless evidenced; each MUST include why plausible and a specific verification step), debuggingSteps (string[], max 4 practical steps—prioritize evidence collection via Chrome DevTools remote debugging, console errors, network requests/HTTP status codes, and desktop vs mobile comparison before any CSS changes; never tell users to press F12 on physical mobile devices or remove all CSS), suggestedSolution (max 3 items separating 'Diagnostic actions:' (experiments) from 'Conditional fixes:' (production fixes—every conditional fix MUST reference the hypothesis and evidence that would justify it; never prescribe CSS/JS changes as confirmed fixes without evidence)), suggestedTestCases (string[], max 3 items—never recommend removing all CSS), confidence (number 0-100, explicitly subjective and evidence-based), confidenceReasoning (1 short sentence explaining what missing info limits confidence, matching the numeric score; never say 'High confidence' if <= 75).",
                 },
                 {
                   role: "user",
@@ -1541,39 +1541,102 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
               .join("\n\n"),
           );
 
-        const structuredSolutionSchema = z
-          .array(
-            z.object({
-              type: nonEmptyCompleteText,
-              items: z.array(nonEmptyCompleteText).max(5),
-            }),
-          )
-          .min(1)
-          .max(4)
-          .refine((arr) => arr.some((group) => group.items.length > 0), {
-            message: "At least one solution or diagnostic action is required",
-          })
-          .transform((arr) =>
-            arr
-              .map((group) => {
-                const heading = group.type.endsWith(":") ? group.type : `${group.type}:`;
-                const bullets =
-                  group.items.length > 0
-                    ? group.items.map((item) => `- ${item}`).join("\n")
-                    : "- None until diagnosis confirms the root cause.";
-                return `${heading}\n${bullets}`;
-              })
-              .join("\n\n"),
-          );
-
         const filteredStringArray = (maxItems: number) =>
           z
             .array(z.string().trim())
             .transform((arr) =>
               arr
-                .filter((s) => s.length > 0 && !/^[-*•]+$/.test(s))
+                .filter((s) => s.length > 0 && !/^(?:[-*•]+|\d+[.)])$/.test(s))
                 .slice(0, maxItems),
             );
+
+        const unsafeAiSuggestionRegex =
+          /remove\s+all\s+(custom\s+)?css|global\s+pointer-events\s*:\s*none|pointer-events\s*:\s*none\s+globally|\btouchstart\b|\bpointerdown\b|\btouch-action\b|duplicate\s+(click|event)\s+handler/i;
+        const negationPrefixRegex =
+          /\b(?:do\s+not|don't|never|avoid|without|no|unnecessary|not\s+need(?:ed)?|should\s+not|rather\s+than|refrain\s+from|instead\s+of|not\s+recommend(?:ed|ing)?)\b/i;
+
+        function detectUnsafeAiSuggestionCategory(text: string): string | null {
+          for (const clause of text.split(/[\n!?]+|\.(?:\s|$)/)) {
+            const trimmed = clause.trim();
+            if (!trimmed) continue;
+            const match = unsafeAiSuggestionRegex.exec(trimmed);
+            if (!match || negationPrefixRegex.test(trimmed)) continue;
+            const token = match[0].toLowerCase();
+            if (token.includes("css")) return "remove_all_css";
+            if (token.includes("pointer-events")) return "global_pointer_events";
+            if (token.includes("touchstart")) return "touchstart";
+            return "duplicate_handler";
+          }
+          return null;
+        }
+
+        function normalizeSuggestedSolution(raw: unknown): unknown {
+          if (typeof raw === "string") {
+            return raw.trim();
+          }
+          if (Array.isArray(raw)) {
+            if (raw.length === 0) return raw;
+            if (raw.every((item) => typeof item === "string")) {
+              return raw
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .join("\n");
+            }
+            const formattedGroups: string[] = [];
+            let hasContent = false;
+            for (const entry of raw) {
+              if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+                return raw;
+              }
+              const obj = entry as Record<string, unknown>;
+              if (typeof obj.type === "string" && obj.type.trim()) {
+                const heading = obj.type.trim().endsWith(":")
+                  ? obj.type.trim()
+                  : `${obj.type.trim()}:`;
+                const items = Array.isArray(obj.items)
+                  ? obj.items.filter((i): i is string => typeof i === "string" && i.trim().length > 0)
+                  : typeof obj.items === "string" && obj.items.trim()
+                    ? [obj.items.trim()]
+                    : [];
+                if (items.length > 0) hasContent = true;
+                const bullets =
+                  items.length > 0
+                    ? items.map((i) => `- ${i.trim()}`).join("\n")
+                    : "- None until diagnosis confirms the root cause.";
+                formattedGroups.push(`${heading}\n${bullets}`);
+              } else {
+                const normalizedObj = normalizeSuggestedSolution(obj);
+                if (typeof normalizedObj === "string" && normalizedObj.length > 0) {
+                  hasContent = true;
+                  formattedGroups.push(normalizedObj);
+                }
+              }
+            }
+            return hasContent ? formattedGroups.join("\n\n") : raw;
+          }
+          if (raw && typeof raw === "object") {
+            const entries = Object.entries(raw as Record<string, unknown>);
+            if (entries.length === 0) return raw;
+            const formatted: string[] = [];
+            let hasContent = false;
+            for (const [key, val] of entries) {
+              const heading = key.trim().endsWith(":") ? key.trim() : `${key.trim()}:`;
+              const items = Array.isArray(val)
+                ? val.filter((i): i is string => typeof i === "string" && i.trim().length > 0)
+                : typeof val === "string" && val.trim()
+                  ? [val.trim()]
+                  : [];
+              if (items.length > 0) hasContent = true;
+              const bullets =
+                items.length > 0
+                  ? items.map((i) => `- ${i.trim()}`).join("\n")
+                  : "- None until diagnosis confirms the root cause.";
+              formatted.push(`${heading}\n${bullets}`);
+            }
+            return hasContent ? formatted.join("\n\n") : raw;
+          }
+          return raw;
+        }
 
         const aiAnalysisSchema = z.object({
           summary: nonEmptyCompleteText,
@@ -1581,7 +1644,10 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           missingInformation: filteredStringArray(4).optional(),
           likelyRootCause: z.union([stringOrBullets, structuredRootCauseSchema]),
           debuggingSteps: filteredStringArray(4).optional(),
-          suggestedSolution: z.union([stringOrBullets, structuredSolutionSchema]),
+          suggestedSolution: z.preprocess(
+            (val) => normalizeSuggestedSolution(val),
+            nonEmptyCompleteText,
+          ),
           suggestedTestCases: z.array(nonEmptyCompleteText).min(1).max(3),
           confidence: z.preprocess(
             (val) =>
@@ -1596,6 +1662,33 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
               path: ["confidenceReasoning"],
               message: "Confidence reasoning must not claim high confidence when score <= 75.",
             });
+          }
+          const labeledFields: Array<{ field: string; text: string }> = [
+            { field: "likelyRootCause", text: data.likelyRootCause },
+            { field: "suggestedSolution", text: data.suggestedSolution },
+            ...(data.debuggingSteps ?? []).map((text, idx) => ({
+              field: `debuggingSteps[${idx}]`,
+              text,
+            })),
+            ...data.suggestedTestCases.map((text, idx) => ({
+              field: `suggestedTestCases[${idx}]`,
+              text,
+            })),
+          ];
+          for (const entry of labeledFields) {
+            const category = detectUnsafeAiSuggestionCategory(entry.text);
+            if (category) {
+              console.warn("Ollama ai-analyze unsafe suggestion rejected", {
+                field: entry.field,
+                category,
+              });
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: [entry.field.split("[")[0] ?? entry.field],
+                message: `AI analysis rejected unsafe suggestion (${category}) in ${entry.field}.`,
+              });
+              break;
+            }
           }
         });
 

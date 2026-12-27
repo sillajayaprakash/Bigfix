@@ -979,6 +979,178 @@ describe("Phase 4 issues", () => {
         .expect(502);
       expect(badStructuredRes.body.error.code).toBe("AI_INVALID_RESPONSE");
 
+      // 5e. Unsafe/unsupported suggestions (remove all CSS, global pointer-events: none, touchstart) -> 502 AI_INVALID_RESPONSE
+      for (const unsafeText of [
+        "Remove all custom CSS from the login button.",
+        "Apply a global pointer-events: none override.",
+        "Add touchstart handlers to the login button.",
+      ]) {
+        globalThis.fetch = (async () =>
+          new Response(
+            JSON.stringify({
+              done: true,
+              done_reason: "stop",
+              message: {
+                content: JSON.stringify({
+                  summary: "Login button does not respond on mobile.",
+                  likelyRootCause: "Hypothesis: overlay blocks click.",
+                  suggestedSolution: unsafeText,
+                  suggestedTestCases: ["Click login on mobile Chrome."],
+                  confidence: 45,
+                  confidenceReasoning: "Low confidence because browser logs are missing.",
+                }),
+              },
+            }),
+            { status: 200 },
+          )) as typeof fetch;
+        const unsafeRes = await request(app)
+          .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+          .set("Cookie", admin.cookie)
+          .set("Origin", WEB_ORIGIN)
+          .set("X-CSRF-Token", admin.csrfToken)
+          .expect(502);
+        expect(unsafeRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+      }
+
+      // 5f. Safe negative mentions + record-shaped suggestedSolution -> 200
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                likelyRootCause: "Hypothesis: overlay blocks click.",
+                debuggingSteps: ["Avoid touchstart workarounds; inspect pointer/click propagation in DevTools."],
+                suggestedSolution: {
+                  "Diagnostic actions": "Inspect overlay z-index in DevTools.",
+                  "Conditional fixes": [],
+                },
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence because browser logs are missing.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const safeNegativeRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+      expect(safeNegativeRes.body.data.analysis.suggestedSolution).toContain("Diagnostic actions:");
+
+      // 5g. Cautionary likelyRootCause ("no need for touchstart") -> 200; affirmative touchstart in likelyRootCause -> 502
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                likelyRootCause: "Hypothesis: overlay blocks click; no need for touchstart handlers.",
+                suggestedSolution: "Diagnostic actions: inspect overlay z-index.",
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence because browser logs are missing.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                likelyRootCause: "Missing touchstart handler; add touchstart to fix.",
+                suggestedSolution: "Diagnostic actions: inspect button.",
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence because browser logs are missing.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const unsafeRootCauseRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(unsafeRootCauseRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
+      // 5h. Empty/bullet-only missingInformation entries are filtered out, and pointerdown is rejected
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                missingInformation: ["", "   ", "-", "1.", "Which mobile browser version?"],
+                likelyRootCause: "Hypothesis: overlay blocks click.",
+                suggestedSolution: "Diagnostic actions: inspect overlay z-index.",
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence because browser logs are missing.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const filteredMissingRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+      expect(filteredMissingRes.body.data.analysis.missingInformation).toEqual([
+        "Which mobile browser version?",
+      ]);
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            done: true,
+            done_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                summary: "Login button does not respond on mobile.",
+                likelyRootCause: "Add pointerdown handler to fix mobile tap.",
+                suggestedSolution: "Diagnostic actions: inspect button.",
+                suggestedTestCases: ["Click login on mobile Chrome."],
+                confidence: 45,
+                confidenceReasoning: "Low confidence because browser logs are missing.",
+              }),
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const pointerdownRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(502);
+      expect(pointerdownRes.body.error.code).toBe("AI_INVALID_RESPONSE");
+
       // 6. Repro-draft rejects feature/ML plan and falls back to rules, accepts valid numbered steps
       globalThis.fetch = (async () =>
         new Response(
