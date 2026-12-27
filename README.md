@@ -57,7 +57,7 @@ BugTrack is a local-first, multi-workspace issue tracker with role-based access 
    - `OLLAMA_MODEL=qwen3.5:4b`
    - `OLLAMA_TIMEOUT_MS=120000`
    - `ATTACHMENT_STORAGE=local` (set to `r2` with `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME` for Cloudflare R2)
-   - `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURE=false` for local Mailpit (or `NODE_ENV=production` with `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` for production SMTP)
+   - `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURE=false` for local Mailpit (or `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `MAIL_FROM` for production Brevo HTTP API over HTTPS)
 
 3. **Start local MongoDB (port 27018) and Mailpit (ports 1025 / 8025):**
    ```powershell

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createSmtpTransport, isLoopbackSmtpHost, parseSmtpConfig } from "./smtp.js";
+import { sendEmail, parseSmtpConfig } from "./smtp.js";
 import { type Db } from "mongodb";
 import { decryptSecret, hashToken } from "./crypto.js";
 import {
@@ -225,15 +225,6 @@ export function startVerificationEmailWorker(
     return () => undefined;
   }
 
-  const transport = createSmtpTransport({
-    host: smtp.host,
-    port: smtp.port ?? 1025,
-    secure: smtp.secure,
-    user: smtp.user,
-    password: smtp.password,
-    from: smtp.from,
-    isLoopback: isLoopbackSmtpHost(smtp.host),
-  });
   let dispatching = false;
 
   const poll = async (): Promise<void> => {
@@ -247,7 +238,15 @@ export function startVerificationEmailWorker(
           db,
           encryptionKey,
           webOrigin,
-          async (email) => transport.sendMail({ ...email, from: smtp.from }),
+          async (email) =>
+            sendEmail(email, {
+              host: smtp.host ?? "127.0.0.1",
+              port: smtp.port ?? 1025,
+              secure: smtp.secure,
+              user: smtp.user,
+              password: smtp.password,
+              from: smtp.from,
+            }),
         );
         if (result === "empty") {
           break;

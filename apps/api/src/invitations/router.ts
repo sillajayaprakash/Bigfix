@@ -4,7 +4,7 @@ import {
 } from "@bugtrack/contracts";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { ObjectId, type Db } from "mongodb";
-import { createSmtpTransport, isLoopbackSmtpHost } from "../auth/smtp.js";
+import { sendEmail } from "../auth/smtp.js";
 import { Router, type Request, type Response } from "express";
 import {
   type InvitationDocument,
@@ -155,24 +155,19 @@ export function createInvitationRouter(
       return false;
     }
     try {
-      const transporter = createSmtpTransport({
-        host: options.smtp.host,
-        port: options.smtp.port,
-        secure: options.smtp.secure,
-        from: options.smtp.from,
-        isLoopback: isLoopbackSmtpHost(options.smtp.host),
-      });
       const safeWorkspaceName = sanitizeHeaderText(workspaceName);
-      await transporter.sendMail({
-        from: options.smtp.from,
-        to: toEmail,
-        subject: `BugTrack: You are invited to ${safeWorkspaceName}`,
-        text: [
-          `You have been invited to join the workspace "${safeWorkspaceName}" as ${role}.`,
-          `Sign in or register with this email at ${options.webOrigin} and open your Inbox to accept or decline.`,
-          `This invitation expires on ${expiresAt.toISOString()}.`,
-        ].join("\n\n"),
-      });
+      await sendEmail(
+        {
+          to: toEmail,
+          subject: `BugTrack: You are invited to ${safeWorkspaceName}`,
+          text: [
+            `You have been invited to join the workspace "${safeWorkspaceName}" as ${role}.`,
+            `Sign in or register with this email at ${options.webOrigin} and open your Inbox to accept or decline.`,
+            `This invitation expires on ${expiresAt.toISOString()}.`,
+          ].join("\n\n"),
+        },
+        options.smtp,
+      );
       return true;
     } catch (error) {
       const errObj = error as { code?: string; message?: string };

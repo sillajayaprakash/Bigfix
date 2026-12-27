@@ -10,7 +10,7 @@ import {
 import argon2 from "argon2";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { MongoServerError, ObjectId, type Db } from "mongodb";
-import { createSmtpTransport, isLoopbackSmtpHost } from "./smtp.js";
+import { sendEmail } from "./smtp.js";
 import { Router, type Response } from "express";
 import {
   type InvitationDocument,
@@ -128,19 +128,7 @@ export function createSettingsRouter(
   ): Promise<boolean> {
     if (!options.smtp) return false;
     try {
-      const transporter = createSmtpTransport({
-        host: options.smtp.host,
-        port: options.smtp.port,
-        secure: options.smtp.secure,
-        from: options.smtp.from,
-        isLoopback: isLoopbackSmtpHost(options.smtp.host),
-      });
-      await transporter.sendMail({
-        from: options.smtp.from,
-        to: toEmail,
-        subject,
-        text,
-      });
+      await sendEmail({ to: toEmail, subject, text }, options.smtp);
       return true;
     } catch (error) {
       const errObj = error as { code?: string; message?: string };

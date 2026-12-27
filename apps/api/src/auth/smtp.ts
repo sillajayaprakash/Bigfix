@@ -57,3 +57,97 @@ export function createSmtpTransport(smtp: SmtpConfig): Transporter {
       : {}),
   });
 }
+
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string | undefined;
+}
+
+export function parseMailFrom(mailFrom: string): { name?: string | undefined; email: string } {
+  const trimmed = mailFrom.trim();
+  const match = /^(.+?)\s*<([^<>@\s]+@[^<>@\s]+)>$/.exec(trimmed);
+  if (match && match[2]) {
+    const name = match[1]?.trim().replace(/^["']|["']$/g, "");
+    return { ...(name ? { name } : {}), email: match[2].trim() };
+  }
+  return { email: trimmed };
+}
+
+export async function sendEmailViaBrevo(
+  email: EmailMessage,
+  apiKey: string,
+  mailFrom: string,
+): Promise<void> {
+  const sender = parseMailFrom(mailFrom);
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    signal: AbortSignal.timeout(10_000),
+    headers: {
+      "api-key": apiKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: email.to }],
+      subject: email.subject,
+      textContent: email.text,
+      ...(email.html ? { htmlContent: email.html } : {}),
+    }),
+  });
+
+  if (!res.ok) {
+    const err = new Error(`Brevo API returned HTTP ${res.status}`) as Error & { code: string };
+    err.code = `BREVO_HTTP_${res.status}`;
+    throw err;
+  }
+}
+
+export async function sendEmail(
+  email: EmailMessage,
+  smtpFallback?: {
+    host: string;
+    port: number;
+    secure: boolean;
+    user?: string | undefined;
+    password?: string | undefined;
+    from: string;
+  },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  if (env.EMAIL_PROVIDER?.trim().toLowerCase() === "brevo") {
+    const apiKey = env.BREVO_API_KEY?.trim();
+    if (!apiKey) {
+      const err = new Error("EMAIL_PROVIDER=brevo requires BREVO_API_KEY.") as Error & {
+        code: string;
+      };
+      err.code = "BREVO_MISSING_KEY";
+      throw err;
+    }
+    const mailFrom = env.MAIL_FROM?.trim() || smtpFallback?.from || "BugTrack <no-reply@localhost>";
+    await sendEmailViaBrevo(email, apiKey, mailFrom);
+    return;
+  }
+
+  if (!smtpFallback) {
+    throw new Error("SMTP configuration is missing.");
+  }
+  const transport = createSmtpTransport({
+    host: smtpFallback.host,
+    port: smtpFallback.port,
+    secure: smtpFallback.secure,
+    user: smtpFallback.user,
+    password: smtpFallback.password,
+    from: smtpFallback.from,
+    isLoopback: isLoopbackSmtpHost(smtpFallback.host),
+  });
+  await transport.sendMail({
+    from: smtpFallback.from,
+    to: email.to,
+    subject: email.subject,
+    text: email.text,
+    ...(email.html ? { html: email.html } : {}),
+  });
+}
