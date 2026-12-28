@@ -27,7 +27,7 @@ jobs:
         run: corepack enable
 
       - name: Start MongoDB (replica set on port 27018)
-        uses: supercharge/mongodb-github-action@58165f0a2c7c025d5f72e7e7d43440d4e3485733 # 1.12.0
+        uses: supercharge/mongodb-github-action@1.12.1 # v1.12.1
         with:
           mongodb-version: "8.0"
           mongodb-replica-set: rs0
