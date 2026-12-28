@@ -333,7 +333,7 @@ export function IssuesPanel({
           body: JSON.stringify({
             title: editTitle,
             description: editDescription,
-            version: selectedIssue.version,
+            expectedVersion: selectedIssue.version,
           }),
         },
       );

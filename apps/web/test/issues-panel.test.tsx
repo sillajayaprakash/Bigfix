@@ -406,7 +406,7 @@ describe("IssuesPanel UI conformance", () => {
           body: JSON.stringify({
             title: "Updated title",
             description: "Plain text body",
-            version: 3,
+            expectedVersion: 3,
           }),
         }),
       );
