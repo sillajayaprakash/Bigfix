@@ -43,7 +43,7 @@ export function setSessionCookie(
   response.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: true,
-    sameSite: "lax",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/",
     expires: expiresAt,
     maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
@@ -54,7 +54,7 @@ export function clearSessionCookie(response: Response): void {
   response.clearCookie(SESSION_COOKIE, {
     httpOnly: true,
     secure: true,
-    sameSite: "lax",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/",
   });
 }

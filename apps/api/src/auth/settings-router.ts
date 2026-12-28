@@ -279,7 +279,7 @@ export function createSettingsRouter(
         response.cookie(SESSION_COOKIE, newRawToken, {
           httpOnly: true,
           secure: true,
-          sameSite: "lax",
+          sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
           path: "/",
         });
 

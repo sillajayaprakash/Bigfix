@@ -26,4 +26,28 @@ describe("API scaffold", () => {
       }
     }
   });
+
+  it("sets SameSite=None; Secure; HttpOnly on session cookie in production", async () => {
+    const { setSessionCookie } = await import("../src/auth/middleware.js");
+    const prev = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      const headers: Record<string, string | string[]> = {};
+      const mockRes = {
+        cookie(name: string, val: string, opts: { sameSite?: string; secure?: boolean; httpOnly?: boolean }) {
+          headers["set-cookie"] = `${name}=${val}; SameSite=${opts.sameSite}; ${opts.secure ? "Secure; " : ""}${opts.httpOnly ? "HttpOnly" : ""}`;
+        },
+      };
+      setSessionCookie(mockRes as never, "tok", new Date(Date.now() + 60_000));
+      expect(headers["set-cookie"]).toContain("SameSite=none");
+      expect(headers["set-cookie"]).toContain("Secure");
+      expect(headers["set-cookie"]).toContain("HttpOnly");
+    } finally {
+      if (prev === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = prev;
+      }
+    }
+  });
 });
