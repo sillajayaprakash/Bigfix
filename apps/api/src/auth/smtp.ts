@@ -99,7 +99,19 @@ export async function sendEmailViaBrevo(
   });
 
   if (!res.ok) {
-    const err = new Error(`Brevo API returned HTTP ${res.status}`) as Error & { code: string };
+    const body = (await res.json().catch(() => null)) as
+      | { code?: unknown; message?: unknown }
+      | null;
+    const brevoCode = typeof body?.code === "string" ? body.code.trim().slice(0, 64) : "";
+    const rawMsg = typeof body?.message === "string" ? body.message.trim() : "";
+    const sanitizedMsg = rawMsg
+      .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted-email]")
+      .slice(0, 200);
+    const detail = [brevoCode ? `(${brevoCode})` : "", sanitizedMsg].filter(Boolean).join(": ");
+    const err = new Error(
+      `Brevo API returned HTTP ${res.status}${detail ? ` ${detail}` : ""}`,
+    ) as Error & { code: string };
     err.code = `BREVO_HTTP_${res.status}`;
     throw err;
   }

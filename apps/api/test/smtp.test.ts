@@ -84,10 +84,28 @@ describe("SMTP configuration", () => {
         ),
       ).resolves.toBeUndefined();
 
-      // 2. 401, 429, 500
+      // 2. 400 with Brevo error body (sanitized), plus 401, 429, 500
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            code: "invalid_parameter",
+            message: "Sender user@example.com is not verified at https://app.brevo.com/senders",
+          }),
+          { status: 400 },
+        )) as typeof fetch;
+      await expect(
+        sendEmail(
+          { to: "u@example.com", subject: "Verify", text: "Hello" },
+          undefined,
+          { EMAIL_PROVIDER: "brevo", BREVO_API_KEY: "test-brevo-key" },
+        ),
+      ).rejects.toThrow(
+        /BREVO_HTTP_400|Brevo API returned HTTP 400 \(invalid_parameter\): Sender \[redacted-email\] is not verified at \[redacted-url\]/,
+      );
+
       for (const status of [401, 429, 500]) {
         globalThis.fetch = (async () =>
-          new Response(JSON.stringify({ message: "error" }), { status })) as typeof fetch;
+          new Response("not-json", { status })) as typeof fetch;
         await expect(
           sendEmail(
             { to: "u@example.com", subject: "Verify", text: "Hello" },
