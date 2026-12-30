@@ -303,54 +303,54 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           activeProjectIds.length === 0
             ? [[], []]
             : await Promise.all([
-                issues
-                  .aggregate<{ _id: string; count: number }>([
-                    {
-                      $match: {
-                        workspaceId,
-                        projectId: { $in: activeProjectIds },
-                        archivedAt: null,
-                        createdAt: { $gte: start },
-                      },
+              issues
+                .aggregate<{ _id: string; count: number }>([
+                  {
+                    $match: {
+                      workspaceId,
+                      projectId: { $in: activeProjectIds },
+                      archivedAt: null,
+                      createdAt: { $gte: start },
                     },
-                    {
-                      $group: {
-                        _id: {
-                          $dateToString: {
-                            format: "%Y-%m-%d",
-                            date: "$createdAt",
-                          },
+                  },
+                  {
+                    $group: {
+                      _id: {
+                        $dateToString: {
+                          format: "%Y-%m-%d",
+                          date: "$createdAt",
                         },
-                        count: { $sum: 1 },
                       },
+                      count: { $sum: 1 },
                     },
-                  ])
-                  .toArray(),
-                issues
-                  .aggregate<{ _id: string; count: number }>([
-                    {
-                      $match: {
-                        workspaceId,
-                        projectId: { $in: activeProjectIds },
-                        archivedAt: null,
-                        status: "DONE",
-                        updatedAt: { $gte: start },
-                      },
+                  },
+                ])
+                .toArray(),
+              issues
+                .aggregate<{ _id: string; count: number }>([
+                  {
+                    $match: {
+                      workspaceId,
+                      projectId: { $in: activeProjectIds },
+                      archivedAt: null,
+                      status: "DONE",
+                      updatedAt: { $gte: start },
                     },
-                    {
-                      $group: {
-                        _id: {
-                          $dateToString: {
-                            format: "%Y-%m-%d",
-                            date: "$updatedAt",
-                          },
+                  },
+                  {
+                    $group: {
+                      _id: {
+                        $dateToString: {
+                          format: "%Y-%m-%d",
+                          date: "$updatedAt",
                         },
-                        count: { $sum: 1 },
                       },
+                      count: { $sum: 1 },
                     },
-                  ])
-                  .toArray(),
-              ]);
+                  },
+                ])
+                .toArray(),
+            ]);
 
         const createdMap = new Map(createdAgg.map((d) => [d._id, d.count]));
         const resolvedMap = new Map(resolvedAgg.map((d) => [d._id, d.count]));
@@ -487,14 +487,14 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         const userDocs =
           userIds.length > 0
             ? await db
-                .collection<{ _id: ObjectId; name: string; isActive?: boolean }>(
-                  "users",
-                )
-                .find(
-                  { _id: { $in: userIds } },
-                  { projection: { _id: 1, name: 1, isActive: 1 } },
-                )
-                .toArray()
+              .collection<{ _id: ObjectId; name: string; isActive?: boolean }>(
+                "users",
+              )
+              .find(
+                { _id: { $in: userIds } },
+                { projection: { _id: 1, name: 1, isActive: 1 } },
+              )
+              .toArray()
             : [];
         const userNameMap = new Map(
           userDocs.map((u) => [
@@ -592,30 +592,27 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           return;
         }
 
-        const ollamaBaseUrl = (
-          process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434"
-        ).replace(/\/$/, "");
-        const ollamaModel = process.env.OLLAMA_MODEL?.trim() || "llama3.2";
-        const ollamaTimeoutMs = Math.min(
+        const groqModel = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-20b";
+        const groqTimeoutMs = Math.min(
           300_000,
           Math.max(
             5_000,
-            Number.parseInt(process.env.OLLAMA_TIMEOUT_MS ?? "", 10) || 120_000,
+            Number.parseInt(process.env.GROQ_TIMEOUT_MS ?? "", 10) || 120_000,
           ),
         );
         try {
-          const aiRes = await fetch(`${ollamaBaseUrl}/api/chat`, {
+          const aiRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
-            signal: AbortSignal.timeout(ollamaTimeoutMs),
-            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(groqTimeoutMs),
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+            },
             body: JSON.stringify({
-              model: ollamaModel,
+              model: groqModel,
               stream: false,
-              think: false,
-              options: {
-                num_predict: 250,
-                temperature: 0.2,
-              },
+              max_completion_tokens: 350,
+              temperature: 0.2,
               messages: [
                 {
                   role: "system",
@@ -631,27 +628,28 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           });
           if (aiRes.ok) {
             const aiBody = (await aiRes.json()) as {
-              done?: boolean;
-              done_reason?: string;
-              message?: { content?: string };
+              choices?: Array<{
+                finish_reason?: string | null;
+                message?: { content?: string | null };
+              }>;
             };
-            const content = aiBody.message?.content?.trim();
-            const isComplete =
-              aiBody.done !== false && aiBody.done_reason !== "length";
+            const choice = aiBody.choices?.[0];
+            const content = choice?.message?.content?.trim();
+            const isComplete = choice?.finish_reason !== "length";
             const hasNumberedSteps = Boolean(
               content && /^\s*1\.\s+/m.test(content),
             );
             const looksLikeDevPlan = Boolean(
               content &&
-                /\b(train a machine learning|implement the model|collect historical bug|architecture recommendation)\b/i.test(
-                  content,
-                ),
+              /\b(train a machine learning|implement the model|collect historical bug|architecture recommendation)\b/i.test(
+                content,
+              ),
             );
             if (content && isComplete && hasNumberedSteps && !looksLikeDevPlan) {
               response.status(200).json({
                 success: true,
                 message: "Reproduction draft generated.",
-                data: { draft: content, source: "ollama", model: ollamaModel },
+                data: { draft: content, source: "groq", model: groqModel },
               });
               return;
             }
@@ -1346,10 +1344,8 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           return;
         }
 
-        const ollamaBaseUrl = (
-          process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434"
-        ).replace(/\/$/, "");
-        const model = process.env.OLLAMA_MODEL?.trim() || "llama3.2";
+        const groqModel = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-20b";
+        const groqApiKey = process.env.GROQ_API_KEY?.trim();
         const recentComments = await db
           .collection<{ body?: string; deletedAt?: Date | null }>("comments")
           .find({
@@ -1366,30 +1362,32 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           .filter(Boolean)
           .join("\n- ");
 
-        const ollamaTimeoutMs = Math.min(
+        const groqTimeoutMs = Math.min(
           300_000,
           Math.max(
             5_000,
-            Number.parseInt(process.env.OLLAMA_TIMEOUT_MS ?? "", 10) || 120_000,
+            Number.parseInt(process.env.GROQ_TIMEOUT_MS ?? "", 10) || 120_000,
           ),
         );
+        if (!groqApiKey) {
+          sendError(response, 503, "AI_NOT_CONFIGURED", "Groq API key is not configured on the server.");
+          return;
+        }
         let aiRes: globalThis.Response;
         try {
-          aiRes = await fetch(`${ollamaBaseUrl}/api/chat`, {
+          aiRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
-            signal: AbortSignal.timeout(ollamaTimeoutMs),
+            signal: AbortSignal.timeout(groqTimeoutMs),
             headers: {
               "Content-Type": "application/json",
+              Authorization: `Bearer ${groqApiKey}`,
             },
             body: JSON.stringify({
-              model,
+              model: groqModel,
               stream: false,
-              think: false,
-              format: "json",
-              options: {
-                num_predict: 950,
-                temperature: 0.2,
-              },
+              max_completion_tokens: 1800,
+              temperature: 0.2,
+              response_format: { type: "json_object" },
               messages: [
                 {
                   role: "system",
@@ -1421,55 +1419,57 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
             isTimeout ? 504 : 503,
             isTimeout ? "AI_TIMEOUT" : "AI_UNAVAILABLE",
             isTimeout
-              ? "Local Ollama request timed out."
-              : `Local Ollama server is not reachable at ${ollamaBaseUrl}. Start Ollama and run: ollama pull ${model}`,
+              ? "Groq AI request timed out. Please try again."
+              : "Could not connect to the Groq AI service. Please try again later.",
           );
           return;
         }
 
         if (!aiRes.ok) {
-          const errMessage =
-            aiRes.status === 404
-              ? `Ollama model "${model}" is not installed. Run: ollama pull ${model}`
-              : "Local Ollama provider returned an error.";
+          const providerMessage = aiRes.status === 429
+            ? "Groq rate limit reached. Please wait and try again."
+            : aiRes.status === 401 || aiRes.status === 403
+              ? "Groq authentication failed. Check the GROQ_API_KEY environment variable."
+              : "Groq AI provider returned an error.";
+          console.error("Groq ai-analyze request failed", { status: aiRes.status });
           sendError(
             response,
-            aiRes.status === 404 ? 503 : 502,
-            aiRes.status === 404 ? "AI_MODEL_NOT_FOUND" : "AI_PROVIDER_ERROR",
-            errMessage,
+            aiRes.status === 429 ? 429 : aiRes.status === 401 || aiRes.status === 403 ? 503 : 502,
+            aiRes.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR",
+            providerMessage,
           );
           return;
         }
 
         const aiBody = (await aiRes.json()) as {
-          done?: boolean;
-          done_reason?: string;
-          prompt_eval_count?: number;
-          eval_count?: number;
-          message?: { content?: string };
+          choices?: Array<{
+            finish_reason?: string | null;
+            message?: { content?: string | null };
+          }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number };
         };
-        console.info("Ollama ai-analyze metadata", {
-          done: aiBody.done,
-          done_reason: aiBody.done_reason,
-          prompt_eval_count: aiBody.prompt_eval_count,
-          eval_count: aiBody.eval_count,
+        const choice = aiBody.choices?.[0];
+        console.info("Groq ai-analyze metadata", {
+          finish_reason: choice?.finish_reason,
+          prompt_tokens: aiBody.usage?.prompt_tokens,
+          completion_tokens: aiBody.usage?.completion_tokens,
         });
-        if (aiBody.done === false || aiBody.done_reason === "length") {
+        if (choice?.finish_reason === "length") {
           sendError(
             response,
             502,
             "AI_INCOMPLETE_RESPONSE",
-            "Ollama response was truncated before completion.",
+            "Groq response was truncated before completion.",
           );
           return;
         }
-        const rawContent = aiBody.message?.content?.trim();
+        const rawContent = choice?.message?.content?.trim();
         if (!rawContent) {
           sendError(
             response,
             502,
             "AI_INVALID_RESPONSE",
-            "Ollama returned an empty response.",
+            "Groq returned an empty response.",
           );
           return;
         }
@@ -1487,7 +1487,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
             response,
             502,
             "AI_INVALID_RESPONSE",
-            "Ollama returned invalid JSON.",
+            "Groq returned invalid JSON.",
           );
           return;
         }
@@ -1678,7 +1678,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           for (const entry of labeledFields) {
             const category = detectUnsafeAiSuggestionCategory(entry.text);
             if (category) {
-              console.warn("Ollama ai-analyze unsafe suggestion rejected", {
+              console.warn("Groq ai-analyze unsafe suggestion rejected", {
                 field: entry.field,
                 category,
               });
@@ -1695,7 +1695,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         const validated = aiAnalysisSchema.safeParse(parsedRaw);
         if (!validated.success) {
           console.warn(
-            "Ollama ai-analyze Zod validation failed",
+            "Groq ai-analyze Zod validation failed",
             validated.error.issues.map((iss) => ({
               path: iss.path.join("."),
               code: iss.code,
@@ -1707,7 +1707,7 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
             response,
             502,
             "AI_INVALID_RESPONSE",
-            "Ollama returned an incomplete or invalid analysis structure.",
+            "Groq returned an incomplete or invalid analysis structure.",
           );
           return;
         }
@@ -1716,8 +1716,8 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
           success: true,
           message: "AI analysis generated.",
           data: {
-            source: "ollama",
-            model,
+            source: "groq",
+            model: groqModel,
             disclaimer: "AI-generated suggestion — not a verified fact.",
             analysis: validated.data,
           },

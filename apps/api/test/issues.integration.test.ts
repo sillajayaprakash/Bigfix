@@ -717,7 +717,7 @@ describe("Phase 4 issues", () => {
     expect(res.body.data.draft).toContain("Crash on save");
   });
 
-  it("validates Ollama ai-analyze responses (valid, truncated, malformed JSON, incomplete bullets, invalid confidence)", async () => {
+  it("validates Groq ai-analyze responses (valid, truncated, malformed JSON, incomplete bullets, invalid confidence)", async () => {
     const admin = await createActor("ai-admin");
     const outsider = await createActor("ai-outsider");
     const { workspaceId, projectId } = await seedWorkspaceProject(
@@ -751,14 +751,14 @@ describe("Phase 4 issues", () => {
       .expect(404);
 
     const origFetch = globalThis.fetch;
+    const prevGroqKey = process.env.GROQ_API_KEY;
+    process.env.GROQ_API_KEY = "test-groq-key";
     try {
       // 1. Truncated response
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: false,
-            done_reason: "length",
-            message: { content: '{"summary":"Partial' },
+            choices: [{ finish_reason: "length", message: { content: "{}" } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -774,9 +774,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: { content: "not-json" },
+            choices: [{ finish_reason: "stop", message: { content: "{not valid json" } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -792,9 +790,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Form submit fails.",
                 likelyRootCause: "Hypothesis: handler blocked.\n-",
@@ -803,7 +799,7 @@ describe("Phase 4 issues", () => {
                 confidence: 70,
                 confidenceReasoning: "Based on description.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -819,9 +815,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Form submit fails.",
                 likelyRootCause: "Hypothesis: handler blocked.",
@@ -830,7 +824,7 @@ describe("Phase 4 issues", () => {
                 confidence: 150,
                 confidenceReasoning: "Based on description.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -846,9 +840,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Form submit fails on 360px viewport.",
                 evidenceFromIssue: ["Tapping Submit does nothing on 360px viewport."],
@@ -860,7 +852,7 @@ describe("Phase 4 issues", () => {
                 confidence: 80,
                 confidenceReasoning: "Subjective estimate based on reported 360px symptom.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -870,16 +862,14 @@ describe("Phase 4 issues", () => {
         .set("Origin", WEB_ORIGIN)
         .set("X-CSRF-Token", admin.csrfToken)
         .expect(200);
-      expect(okRes.body.data.source).toBe("ollama");
+      expect(okRes.body.data.source).toBe("groq");
       expect(okRes.body.data.analysis.confidence).toBe(80);
 
       // 5b. Confidence <= 75 claiming "High confidence" -> 502 AI_INVALID_RESPONSE
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Form submit fails on 360px viewport.",
                 evidenceFromIssue: ["Tapping Submit does nothing on 360px viewport."],
@@ -891,7 +881,7 @@ describe("Phase 4 issues", () => {
                 confidence: 70,
                 confidenceReasoning: "High confidence based on limited details.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -903,13 +893,11 @@ describe("Phase 4 issues", () => {
         .expect(502);
       expect(mismatchedConfRes.body.error.code).toBe("AI_INVALID_RESPONSE");
 
-      // 5c. Structured Ollama objects for likelyRootCause and suggestedSolution -> 200 normalized
+      // 5c. Structured Groq objects for likelyRootCause and suggestedSolution -> 200 normalized
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 evidenceFromIssue: ["Clicking login on mobile does nothing."],
@@ -937,7 +925,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence because browser logs are missing.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -956,9 +944,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 likelyRootCause: [{ unverified: true }],
@@ -967,7 +953,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -988,9 +974,7 @@ describe("Phase 4 issues", () => {
         globalThis.fetch = (async () =>
           new Response(
             JSON.stringify({
-              done: true,
-              done_reason: "stop",
-              message: {
+              choices: [{ finish_reason: "stop", message: {
                 content: JSON.stringify({
                   summary: "Login button does not respond on mobile.",
                   likelyRootCause: "Hypothesis: overlay blocks click.",
@@ -999,7 +983,7 @@ describe("Phase 4 issues", () => {
                   confidence: 45,
                   confidenceReasoning: "Low confidence because browser logs are missing.",
                 }),
-              },
+              } }],
             }),
             { status: 200 },
           )) as typeof fetch;
@@ -1016,9 +1000,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 likelyRootCause: "Hypothesis: overlay blocks click.",
@@ -1031,7 +1013,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence because browser logs are missing.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1047,9 +1029,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 likelyRootCause: "Hypothesis: overlay blocks click; no need for touchstart handlers.",
@@ -1058,7 +1038,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence because browser logs are missing.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1072,9 +1052,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 likelyRootCause: "Missing touchstart handler; add touchstart to fix.",
@@ -1083,7 +1061,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence because browser logs are missing.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1099,9 +1077,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 missingInformation: ["", "   ", "-", "1.", "Which mobile browser version?"],
@@ -1111,7 +1087,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence because browser logs are missing.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1128,9 +1104,7 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content: JSON.stringify({
                 summary: "Login button does not respond on mobile.",
                 likelyRootCause: "Add pointerdown handler to fix mobile tap.",
@@ -1139,7 +1113,7 @@ describe("Phase 4 issues", () => {
                 confidence: 45,
                 confidenceReasoning: "Low confidence because browser logs are missing.",
               }),
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1155,12 +1129,10 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content:
                 "1. Collect historical bug reports.\n2. Train a machine learning model.",
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1176,12 +1148,10 @@ describe("Phase 4 issues", () => {
       globalThis.fetch = (async () =>
         new Response(
           JSON.stringify({
-            done: true,
-            done_reason: "stop",
-            message: {
+            choices: [{ finish_reason: "stop", message: {
               content:
                 "1. Open the form.\n2. Click Submit.\nExpected result: Form submits.",
-            },
+            } }],
           }),
           { status: 200 },
         )) as typeof fetch;
@@ -1192,10 +1162,11 @@ describe("Phase 4 issues", () => {
         .set("X-CSRF-Token", admin.csrfToken)
         .send({ title: "Submit button fails" })
         .expect(200);
-      expect(validRepro.body.data.source).toBe("ollama");
+      expect(validRepro.body.data.source).toBe("groq");
       expect(validRepro.body.data.draft).toContain("1. Open the form.");
     } finally {
       globalThis.fetch = origFetch;
+      if (prevGroqKey === undefined) { delete process.env.GROQ_API_KEY; } else { process.env.GROQ_API_KEY = prevGroqKey; }
     }
   });
 });
