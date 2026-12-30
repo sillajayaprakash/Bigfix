@@ -302,6 +302,33 @@ describe("workspaces and projects", () => {
       );
       expect(archive.status).toBe(canManage ? 200 : 403);
 
+      const restore = await postAs(
+        actor,
+        `/api/v1/projects/${existingProject._id.toHexString()}/restore`,
+        {},
+      );
+      expect(restore.status).toBe(canManage ? 200 : 403);
+
+      if (canManage) {
+        // Active project cannot be permanently deleted
+        const delActive = await request(app)
+          .delete(`/api/v1/projects/${existingProject._id.toHexString()}`)
+          .set("Origin", WEB_ORIGIN)
+          .set("Cookie", actor.cookie)
+          .set("X-CSRF-Token", actor.csrfToken);
+        expect(delActive.status).toBe(409);
+
+        // Archive then permanently delete
+        await postAs(actor, `/api/v1/projects/${existingProject._id.toHexString()}/archive`, {}).expect(200);
+        const delArchived = await request(app)
+          .delete(`/api/v1/projects/${existingProject._id.toHexString()}`)
+          .set("Origin", WEB_ORIGIN)
+          .set("Cookie", actor.cookie)
+          .set("X-CSRF-Token", actor.csrfToken);
+        expect(delArchived.status).toBe(200);
+        expect(await db!.collection("projects").findOne({ _id: existingProject._id })).toBeNull();
+      }
+
       const workspaceUpdate = await patchAs(
         actor,
         `/api/v1/workspaces/${workspace._id.toHexString()}`,

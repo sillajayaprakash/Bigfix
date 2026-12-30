@@ -683,5 +683,126 @@ export function createWorkspaceProjectRouter(
     },
   );
 
+  router.post(
+    "/projects/:projectId/restore",
+    requireCsrf,
+    async (request, response) => {
+      const auth = getAuthContext(response);
+      if (!auth) {
+        sendError(response, 401, "UNAUTHENTICATED", "Authentication is required.");
+        return;
+      }
+      const access = await findProjectAndMembership(
+        request.params.projectId ?? "",
+        auth.user._id,
+        response,
+      );
+      if (!access) {
+        return;
+      }
+      if (!isProjectManager(access.membership.role)) {
+        sendError(response, 403, "FORBIDDEN", "Project manager permission is required.");
+        return;
+      }
+      if (access.project.status !== "ARCHIVED") {
+        sendError(response, 409, "PROJECT_NOT_ARCHIVED", "Project is already active.");
+        return;
+      }
+      const now = new Date();
+      const updated = await projects.findOneAndUpdate(
+        {
+          _id: access.project._id,
+          workspaceId: access.project.workspaceId,
+          status: "ARCHIVED",
+        },
+        { $set: { status: "ACTIVE", updatedAt: now } },
+        { returnDocument: "after" },
+      );
+      if (!updated) {
+        sendError(response, 409, "PROJECT_NOT_ARCHIVED", "Project is already active.");
+        return;
+      }
+      response.status(200).json({
+        success: true,
+        message: "Project restored.",
+        data: { project: toProjectResponse(updated) },
+      });
+    },
+  );
+
+  router.delete(
+    "/projects/:projectId",
+    requireCsrf,
+    async (request, response) => {
+      const auth = getAuthContext(response);
+      if (!auth) {
+        sendError(response, 401, "UNAUTHENTICATED", "Authentication is required.");
+        return;
+      }
+      const access = await findProjectAndMembership(
+        request.params.projectId ?? "",
+        auth.user._id,
+        response,
+      );
+      if (!access) {
+        return;
+      }
+      if (!isProjectManager(access.membership.role)) {
+        sendError(response, 403, "FORBIDDEN", "Project manager permission is required.");
+        return;
+      }
+      if (access.project.status !== "ARCHIVED") {
+        sendError(
+          response,
+          409,
+          "PROJECT_NOT_ARCHIVED",
+          "Archive the project before permanently deleting it.",
+        );
+        return;
+      }
+
+      const projectId = access.project._id;
+      const workspaceId = access.project.workspaceId;
+      const session = db.client.startSession();
+      try {
+        await session.withTransaction(async () => {
+          const attAgg = await db
+            .collection("attachments")
+            .aggregate<{ totalBytes: number }>(
+              [
+                { $match: { projectId, workspaceId } },
+                { $group: { _id: null, totalBytes: { $sum: "$sizeBytes" } } },
+              ],
+              { session },
+            )
+            .toArray();
+          const bytesToRelease = attAgg[0]?.totalBytes ?? 0;
+
+          await db.collection("attachments").deleteMany({ projectId, workspaceId }, { session });
+          await db.collection("comments").deleteMany({ projectId, workspaceId }, { session });
+          await db.collection("issue_activities").deleteMany({ projectId, workspaceId }, { session });
+          await db.collection("issues").deleteMany({ projectId, workspaceId }, { session });
+          await db.collection("releases").deleteMany({ projectId, workspaceId }, { session });
+          await projects.deleteOne({ _id: projectId, workspaceId }, { session });
+
+          if (bytesToRelease > 0) {
+            await db.collection("workspaces").updateOne(
+              { _id: workspaceId },
+              { $inc: { attachmentBytesUsed: -bytesToRelease } },
+              { session },
+            );
+          }
+        });
+      } finally {
+        await session.endSession();
+      }
+
+      response.status(200).json({
+        success: true,
+        message: "Project permanently deleted.",
+      });
+    },
+  );
+
   return router;
 }

@@ -182,7 +182,7 @@ async function callApi(
   path: string,
   csrfToken: string,
   options: {
-    method: "GET" | "POST" | "PATCH";
+    method: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
   },
 ): Promise<unknown> {
@@ -340,6 +340,13 @@ export default function WorkspaceDashboard({
   const [isWorking, setIsWorking] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [notice, setNotice] = useState("");
+  const [confirmArchiveProject, setConfirmArchiveProject] =
+    useState<Project | null>(null);
+  const [confirmDeleteProject, setConfirmDeleteProject] =
+    useState<Project | null>(null);
+  const [undoArchivedProject, setUndoArchivedProject] =
+    useState<Project | null>(null);
+  const [showArchivedProjects, setShowArchivedProjects] = useState(false);
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);
@@ -644,8 +651,8 @@ export default function WorkspaceDashboard({
     }
   }
 
-  async function archiveProject() {
-    if (!selectedProject) {
+  async function archiveProject(target: Project | null = selectedProject) {
+    if (!target) {
       return;
     }
     setErrorMessage("");
@@ -653,18 +660,74 @@ export default function WorkspaceDashboard({
     setIsWorking(true);
     try {
       const data = await callApi(
-        `/projects/${selectedProject.id}/archive`,
+        `/projects/${target.id}/archive`,
         csrfToken,
         { method: "POST", body: {} },
       );
       const archived = readProjectFromData(data);
-      setSelectedProject(archived);
       setProjects((current) =>
         current.map((item) => (item.id === archived.id ? archived : item)),
       );
+      if (selectedProject?.id === archived.id) {
+        setSelectedProject(null);
+      }
+      setConfirmArchiveProject(null);
+      setUndoArchivedProject(archived);
       setNotice(`Project “${archived.key}” archived.`);
     } catch (error) {
       showError(error, "Project could not be archived.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function restoreProject(target: Project) {
+    setErrorMessage("");
+    setNotice("");
+    setIsWorking(true);
+    try {
+      const data = await callApi(
+        `/projects/${target.id}/restore`,
+        csrfToken,
+        { method: "POST", body: {} },
+      );
+      const restored = readProjectFromData(data);
+      setProjects((current) =>
+        current.map((item) => (item.id === restored.id ? restored : item)),
+      );
+      if (selectedProject?.id === restored.id) {
+        setSelectedProject(restored);
+      }
+      if (undoArchivedProject?.id === restored.id) {
+        setUndoArchivedProject(null);
+      }
+      setNotice(`Project “${restored.key}” restored.`);
+    } catch (error) {
+      showError(error, "Project could not be restored.");
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
+  async function deleteProjectPermanently(target: Project) {
+    setErrorMessage("");
+    setNotice("");
+    setIsWorking(true);
+    try {
+      await callApi(`/projects/${target.id}`, csrfToken, {
+        method: "DELETE",
+      });
+      setProjects((current) => current.filter((item) => item.id !== target.id));
+      if (selectedProject?.id === target.id) {
+        setSelectedProject(null);
+      }
+      if (undoArchivedProject?.id === target.id) {
+        setUndoArchivedProject(null);
+      }
+      setConfirmDeleteProject(null);
+      setNotice(`Project “${target.key}” permanently deleted.`);
+    } catch (error) {
+      showError(error, "Project could not be permanently deleted.");
     } finally {
       setIsWorking(false);
     }
@@ -1304,14 +1367,35 @@ export default function WorkspaceDashboard({
                         >
                           {showProjectEditor ? "Cancel editing" : "Edit project"}
                         </button>
-                        <button
-                          className={styles.dangerButton}
-                          type="button"
-                          disabled={isWorking}
-                          onClick={() => void archiveProject()}
-                        >
-                          {isWorking ? "Archiving…" : "Archive project"}
-                        </button>
+                        {selectedProject.status === "ACTIVE" ? (
+                          <button
+                            className={styles.dangerButton}
+                            type="button"
+                            disabled={isWorking}
+                            onClick={() => setConfirmArchiveProject(selectedProject)}
+                          >
+                            {isWorking ? "Archiving…" : "Archive project"}
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              className={styles.secondaryButton}
+                              type="button"
+                              disabled={isWorking}
+                              onClick={() => void restoreProject(selectedProject)}
+                            >
+                              {isWorking ? "Restoring…" : "Restore project"}
+                            </button>
+                            <button
+                              className={styles.dangerButton}
+                              type="button"
+                              disabled={isWorking}
+                              onClick={() => setConfirmDeleteProject(selectedProject)}
+                            >
+                              Delete permanently
+                            </button>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1514,9 +1598,110 @@ export default function WorkspaceDashboard({
                       Loading project…
                     </p>
                   )}
-                  {projects.length === 0 && !isLoadingProject ? (
+                  {undoArchivedProject && (
+                    <div
+                      role="status"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.75rem",
+                        padding: "0.65rem 0.9rem",
+                        marginBottom: "0.75rem",
+                        borderRadius: "8px",
+                        border: "1px solid var(--border, #2a2f3a)",
+                        background: "var(--surface-elevated, rgba(255,255,255,0.04))",
+                      }}
+                    >
+                      <span>
+                        Archived <strong>{undoArchivedProject.name}</strong> ({undoArchivedProject.key}).
+                      </span>
+                      <div style={{ display: "flex", gap: "0.5rem" }}>
+                        <button
+                          type="button"
+                          className={styles.secondaryButton}
+                          disabled={isWorking}
+                          onClick={() => void restoreProject(undoArchivedProject)}
+                        >
+                          Undo
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.textButton}
+                          onClick={() => setUndoArchivedProject(null)}
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {confirmArchiveProject && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Confirm archive project"
+                      className={styles.formCard}
+                      style={{ marginBottom: "0.75rem" }}
+                    >
+                      <h3>Archive project “{confirmArchiveProject.name}”?</h3>
+                      <p>
+                        Archived projects are hidden from the active list, while all issues, comments, and history are preserved. You can restore it anytime.
+                      </p>
+                      <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+                        <button
+                          type="button"
+                          className={styles.dangerButton}
+                          disabled={isWorking}
+                          onClick={() => void archiveProject(confirmArchiveProject)}
+                        >
+                          {isWorking ? "Archiving…" : "Confirm archive"}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.secondaryButton}
+                          disabled={isWorking}
+                          onClick={() => setConfirmArchiveProject(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {confirmDeleteProject && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Confirm permanent project deletion"
+                      className={styles.formCard}
+                      style={{ marginBottom: "0.75rem" }}
+                    >
+                      <h3>Permanently delete “{confirmDeleteProject.name}”?</h3>
+                      <p>
+                        This action cannot be undone. All issues, comments, activity history, releases, and attachment records for this project will be permanently deleted.
+                      </p>
+                      <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+                        <button
+                          type="button"
+                          className={styles.dangerButton}
+                          disabled={isWorking}
+                          onClick={() => void deleteProjectPermanently(confirmDeleteProject)}
+                        >
+                          {isWorking ? "Deleting…" : "Delete permanently"}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.secondaryButton}
+                          disabled={isWorking}
+                          onClick={() => setConfirmDeleteProject(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {projects.filter((p) => p.status === "ACTIVE").length === 0 && !isLoadingProject ? (
                     <div className={styles.emptyProjects}>
-                      <h3>No projects in this workspace yet</h3>
+                      <h3>No active projects in this workspace yet</h3>
                       <p>
                         {canManage
                           ? "Create a project to organize work for this team."
@@ -1525,7 +1710,9 @@ export default function WorkspaceDashboard({
                     </div>
                   ) : (
                     <div className={styles.projectList}>
-                      {projects.map((project) => (
+                      {projects
+                        .filter((project) => project.status === "ACTIVE")
+                        .map((project) => (
                         <button
                           type="button"
                           className={styles.projectRow}
@@ -1556,6 +1743,60 @@ export default function WorkspaceDashboard({
                         </button>
                       ))}
                     </div>
+                  )}
+                  {projects.some((p) => p.status === "ARCHIVED") && (
+                    <section style={{ marginTop: "1rem" }}>
+                      <button
+                        type="button"
+                        className={styles.textButton}
+                        onClick={() => setShowArchivedProjects((c) => !c)}
+                      >
+                        {showArchivedProjects
+                          ? "Hide archived projects"
+                          : `Archived projects (${projects.filter((p) => p.status === "ARCHIVED").length})`}
+                      </button>
+                      {showArchivedProjects && (
+                        <div className={styles.projectList} style={{ marginTop: "0.5rem" }}>
+                          {projects
+                            .filter((p) => p.status === "ARCHIVED")
+                            .map((project) => (
+                              <div
+                                key={project.id}
+                                className={styles.projectRow}
+                                style={{ cursor: "default", justifyContent: "space-between" }}
+                              >
+                                <span className={styles.projectKey}>{project.key}</span>
+                                <span className={styles.projectRowName}>
+                                  <strong>{project.name}</strong>
+                                  <span>
+                                    Archived {new Date(project.updatedAt).toLocaleDateString()}
+                                  </span>
+                                </span>
+                                {canManage && (
+                                  <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                                    <button
+                                      type="button"
+                                      className={styles.secondaryButton}
+                                      disabled={isWorking}
+                                      onClick={() => void restoreProject(project)}
+                                    >
+                                      Restore
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={styles.dangerButton}
+                                      disabled={isWorking}
+                                      onClick={() => setConfirmDeleteProject(project)}
+                                    >
+                                      Delete permanently
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </section>
                   )}
                   {projectPageCount > 1 && (
                     <div className={styles.pager}>
