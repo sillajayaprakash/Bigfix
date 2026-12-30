@@ -1125,6 +1125,40 @@ describe("Phase 4 issues", () => {
         .expect(502);
       expect(pointerdownRes.body.error.code).toBe("AI_INVALID_RESPONSE");
 
+      // 5i. Markdown-fenced Groq JSON with >3 suggestedTestCases -> 200 (trimmed to 3)
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: "stop",
+                message: {
+                  content:
+                    "```json\n" +
+                    JSON.stringify({
+                      summary: "Login button does not respond on mobile.",
+                      likelyRootCause: "Hypothesis: overlay blocks click.",
+                      suggestedSolution: "Diagnostic actions: inspect overlay z-index.",
+                      suggestedTestCases: ["Test 1", "Test 2", "Test 3", "Test 4"],
+                      confidence: 50,
+                      confidenceReasoning: "Low confidence because browser logs are missing.",
+                    }) +
+                    "\n```",
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const fencedRes = await request(app)
+        .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/ai-analyze`)
+        .set("Cookie", admin.cookie)
+        .set("Origin", WEB_ORIGIN)
+        .set("X-CSRF-Token", admin.csrfToken)
+        .expect(200);
+      expect(fencedRes.body.data.source).toBe("groq");
+      expect(fencedRes.body.data.analysis.suggestedTestCases).toHaveLength(3);
+
       // 6. Repro-draft rejects feature/ML plan and falls back to rules, accepts valid numbered steps
       globalThis.fetch = (async () =>
         new Response(

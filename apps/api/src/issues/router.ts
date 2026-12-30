@@ -1450,6 +1450,9 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
         };
         const choice = aiBody.choices?.[0];
         console.info("Groq ai-analyze metadata", {
+          status: aiRes.status,
+          model: groqModel,
+          requestId: aiRes.headers.get("x-request-id") ?? undefined,
           finish_reason: choice?.finish_reason,
           prompt_tokens: aiBody.usage?.prompt_tokens,
           completion_tokens: aiBody.usage?.completion_tokens,
@@ -1648,7 +1651,10 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
             (val) => normalizeSuggestedSolution(val),
             nonEmptyCompleteText,
           ),
-          suggestedTestCases: z.array(nonEmptyCompleteText).min(1).max(3),
+          suggestedTestCases: z
+            .array(nonEmptyCompleteText)
+            .min(1)
+            .transform((arr) => arr.slice(0, 3)),
           confidence: z.preprocess(
             (val) =>
               typeof val === "string" ? Number(val.replace(/%/g, "").trim()) : val,
