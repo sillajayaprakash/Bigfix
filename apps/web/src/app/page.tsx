@@ -167,31 +167,41 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    void callAuthApi("/me", { method: "GET" })
-      .then((response) => {
-        if (!active) {
+    const bootstrap = async (): Promise<void> => {
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const response = await callAuthApi("/me", { method: "GET" });
+          if (!active) return;
+          setErrorMessage("");
+          setUser(getUser(response.data));
+          setCsrfToken(getCsrfToken(response.data));
           return;
-        }
-        setUser(getUser(response.data));
-        setCsrfToken(getCsrfToken(response.data));
-      })
-      .catch((error: unknown) => {
-        if (
-          active &&
-          (!(error instanceof ApiResponseError) || error.status !== 401)
-        ) {
+        } catch (error: unknown) {
+          if (!active) return;
+          if (error instanceof ApiResponseError) {
+            if (error.status !== 401) {
+              setErrorMessage(error.message);
+            }
+            return;
+          }
+          if (attempt < maxAttempts) {
+            setErrorMessage("Waking up the BugTrack server… this can take a moment.");
+            await new Promise((r) => setTimeout(r, 1500));
+            continue;
+          }
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : "Could not load your session.",
+            "Could not reach the BugTrack server. Please refresh or try again in a moment.",
           );
         }
-      })
-      .finally(() => {
-        if (active) {
-          setIsInitializing(false);
-        }
-      });
+      }
+    };
+
+    void bootstrap().finally(() => {
+      if (active) {
+        setIsInitializing(false);
+      }
+    });
 
     return () => {
       active = false;

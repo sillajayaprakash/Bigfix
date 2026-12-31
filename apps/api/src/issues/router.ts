@@ -1299,6 +1299,164 @@ export function createIssueRouter(db: Db, _webOrigin: string): Router {
     },
   );
 
+  // POST /workspaces/:workspaceId/projects/:projectId/issues/:issueId/restore
+  router.post(
+    "/workspaces/:workspaceId/projects/:projectId/issues/:issueId/restore",
+    authenticate,
+    csrf,
+    async (request, response, next) => {
+      try {
+        const ctx = await requireProjectContext(request, response);
+        if (!ctx) return;
+
+        if (!ISSUE_WRITE_ROLES.includes(ctx.membership.role)) {
+          sendError(
+            response,
+            403,
+            "FORBIDDEN",
+            "You do not have permission to restore issues.",
+          );
+          return;
+        }
+
+        const issueId = parseObjectId(request.params.issueId);
+        if (!issueId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const now = new Date();
+        const restored = await issues.findOneAndUpdate(
+          {
+            _id: issueId,
+            workspaceId: ctx.project.workspaceId,
+            projectId: ctx.project._id,
+            archivedAt: { $ne: null },
+          },
+          { $set: { archivedAt: null, updatedAt: now } },
+          { returnDocument: "after" },
+        );
+        if (!restored) {
+          const existing = await issues.findOne({
+            _id: issueId,
+            workspaceId: ctx.project.workspaceId,
+            projectId: ctx.project._id,
+          });
+          if (!existing) {
+            sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+            return;
+          }
+          sendError(response, 409, "ISSUE_NOT_ARCHIVED", "Issue is already active.");
+          return;
+        }
+
+        response.status(200).json({
+          success: true,
+          message: "Issue restored.",
+          data: { issue: toIssueDto(restored) },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  // DELETE /workspaces/:workspaceId/projects/:projectId/issues/:issueId
+  router.delete(
+    "/workspaces/:workspaceId/projects/:projectId/issues/:issueId",
+    authenticate,
+    csrf,
+    async (request, response, next) => {
+      try {
+        const ctx = await requireProjectContext(request, response);
+        if (!ctx) return;
+
+        if (!ISSUE_WRITE_ROLES.includes(ctx.membership.role)) {
+          sendError(
+            response,
+            403,
+            "FORBIDDEN",
+            "You do not have permission to delete issues.",
+          );
+          return;
+        }
+
+        const issueId = parseObjectId(request.params.issueId);
+        if (!issueId) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+
+        const existing = await issues.findOne({
+          _id: issueId,
+          workspaceId: ctx.project.workspaceId,
+          projectId: ctx.project._id,
+        });
+        if (!existing) {
+          sendError(response, 404, "RESOURCE_NOT_FOUND", "Resource not found.");
+          return;
+        }
+        if (existing.archivedAt === null) {
+          sendError(
+            response,
+            409,
+            "ISSUE_NOT_ARCHIVED",
+            "Archive the issue before permanently deleting it.",
+          );
+          return;
+        }
+
+        const session = db.client.startSession();
+        try {
+          await session.withTransaction(async () => {
+            const attAgg = await db
+              .collection("attachments")
+              .aggregate<{ totalBytes: number }>(
+                [
+                  { $match: { issueId, workspaceId: ctx.project.workspaceId } },
+                  { $group: { _id: null, totalBytes: { $sum: "$sizeBytes" } } },
+                ],
+                { session },
+              )
+              .toArray();
+            const bytesToRelease = attAgg[0]?.totalBytes ?? 0;
+
+            await db
+              .collection("attachments")
+              .deleteMany({ issueId, workspaceId: ctx.project.workspaceId }, { session });
+            await db
+              .collection("comments")
+              .deleteMany({ issueId, workspaceId: ctx.project.workspaceId }, { session });
+            await db
+              .collection("issue_activities")
+              .deleteMany({ issueId, workspaceId: ctx.project.workspaceId }, { session });
+            await issues.deleteOne(
+              { _id: issueId, workspaceId: ctx.project.workspaceId, projectId: ctx.project._id },
+              { session },
+            );
+
+            if (bytesToRelease > 0) {
+              await db.collection("workspaces").updateOne(
+                { _id: ctx.project.workspaceId },
+                { $inc: { attachmentBytesUsed: -bytesToRelease } },
+                { session },
+              );
+            }
+          });
+        } finally {
+          await session.endSession();
+        }
+
+        response.status(200).json({
+          success: true,
+          message: "Issue permanently deleted.",
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   // POST /workspaces/:workspaceId/projects/:projectId/issues/:issueId/ai-analyze
   router.post(
     "/workspaces/:workspaceId/projects/:projectId/issues/:issueId/ai-analyze",

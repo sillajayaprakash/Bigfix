@@ -551,6 +551,67 @@ export function IssuesPanel({
     }
   }
 
+  async function handleRestoreIssue() {
+    if (!selectedIssue) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${selectedIssue.id}/restore`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to restore issue.");
+        return;
+      }
+      await loadIssues();
+      await openIssueDetail(selectedIssue.id);
+    } catch {
+      setError("Network error while restoring issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDeleteIssuePermanently() {
+    if (!selectedIssue) return;
+    if (!window.confirm(`Permanently delete ${selectedIssue.issueKey}? This cannot be undone.`)) {
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${selectedIssue.id}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+          headers: {
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+        },
+      );
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        setError(body.message || "Failed to delete issue.");
+        return;
+      }
+      setSelectedIssue(null);
+      await loadIssues();
+    } catch {
+      setError("Network error while deleting issue.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleArchiveIssue() {
     if (!selectedIssue) return;
     setSubmitting(true);
@@ -990,7 +1051,7 @@ export function IssuesPanel({
                   borderRadius: "8px",
                 }}
               >
-                <div className={styles.muted}>Active Projects</div>
+                <div className={styles.muted}>Workspace Projects</div>
                 <strong style={{ fontSize: "1.4rem" }}>
                   {summary.activeProjectCount}
                 </strong>
@@ -1453,14 +1514,35 @@ export function IssuesPanel({
                 >
                   {editingDetail ? "Cancel Edit" : "Edit Issue"}
                 </button>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  disabled={submitting}
-                  onClick={() => void handleArchiveIssue()}
-                >
-                  Archive Issue
-                </button>
+                {selectedIssue.archivedAt ? (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      disabled={submitting}
+                      onClick={() => void handleRestoreIssue()}
+                    >
+                      Restore Issue
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.dangerButton}
+                      disabled={submitting}
+                      onClick={() => void handleDeleteIssuePermanently()}
+                    >
+                      Delete Permanently
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    disabled={submitting}
+                    onClick={() => void handleArchiveIssue()}
+                  >
+                    Archive Issue
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1599,8 +1681,7 @@ export function IssuesPanel({
                   fontSize: "0.85rem",
                 }}
               >
-                AI category suggestions are unavailable for this deployment. You
-                can choose or change the category manually.
+                Category suggestions are rule-based; you can choose or change the category manually.
               </p>
             </div>
 
