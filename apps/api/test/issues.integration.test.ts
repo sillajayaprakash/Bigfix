@@ -1203,4 +1203,97 @@ describe("Phase 4 issues", () => {
       if (prevGroqKey === undefined) { delete process.env.GROQ_API_KEY; } else { process.env.GROQ_API_KEY = prevGroqKey; }
     }
   });
+
+  it("restores archived issues, rejects active delete, and cleans up related records on permanent delete", async () => {
+    const admin = await createActor("restore-admin");
+    const viewer = await createActor("restore-viewer");
+    const { workspaceId, projectId } = await seedWorkspaceProject(admin, "RST");
+    await db!.collection("memberships").insertOne({
+      workspaceId: new ObjectId(workspaceId),
+      userId: viewer.user._id,
+      role: "VIEWER",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const createRes = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        title: "Lifecycle test issue",
+        description: "Testing archive, restore, and permanent delete.",
+        type: "BUG",
+        priority: "MEDIUM",
+        category: "OTHER",
+      })
+      .expect(201);
+    const issueId = createRes.body.data.issue.id as string;
+
+    const restoreActive = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/restore`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .expect(409);
+    expect(restoreActive.body.error.code).toBe("ISSUE_NOT_ARCHIVED");
+
+    const deleteActive = await request(app)
+      .delete(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .expect(409);
+    expect(deleteActive.body.error.code).toBe("ISSUE_NOT_ARCHIVED");
+
+    await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/archive`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .expect(200);
+
+    await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/restore`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", viewer.cookie)
+      .set("X-CSRF-Token", viewer.csrfToken)
+      .expect(403);
+
+    await request(app)
+      .delete(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", viewer.cookie)
+      .set("X-CSRF-Token", viewer.csrfToken)
+      .expect(403);
+
+    const restoreOk = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/restore`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .expect(200);
+    expect(restoreOk.body.data.issue.archivedAt).toBeNull();
+
+    await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/archive`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .expect(200);
+
+    await request(app)
+      .delete(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}`)
+      .set("Origin", WEB_ORIGIN)
+      .set("Cookie", admin.cookie)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .expect(200);
+
+    const oid = new ObjectId(issueId);
+    expect(await db!.collection("issues").findOne({ _id: oid })).toBeNull();
+    expect(await db!.collection("issue_activities").countDocuments({ issueId: oid })).toBe(0);
+    expect(await db!.collection("comments").countDocuments({ issueId: oid })).toBe(0);
+    expect(await db!.collection("attachments").countDocuments({ issueId: oid })).toBe(0);
+  });
 });

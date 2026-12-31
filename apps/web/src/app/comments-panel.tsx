@@ -263,22 +263,37 @@ export function CommentsPanel({
           {members.length > 0 && (
             <label className={styles.fieldLabel}>
               Mention workspace members (optional)
-              <select
-                multiple
-                className={styles.input}
-                value={selectedMentions}
-                onChange={(e) =>
-                  setSelectedMentions(
-                    Array.from(e.target.selectedOptions, (opt) => opt.value),
-                  )
-                }
+              <div
+                className={styles.mentionChips}
+                role="group"
+                aria-label="Mention workspace members"
               >
-                {members.map((m, idx) => (
-                  <option key={m.userId ?? `${m.email}-${idx}`} value={m.userId}>
-                    {m.name} ({m.email})
-                  </option>
-                ))}
-              </select>
+                {members.map((m, idx) => {
+                  const id = m.userId ?? `${m.email}-${idx}`;
+                  const isSelected = selectedMentions.includes(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={
+                        isSelected
+                          ? `${styles.mentionChip} ${styles.mentionChipSelected}`
+                          : styles.mentionChip
+                      }
+                      onClick={() =>
+                        setSelectedMentions((prev) =>
+                          prev.includes(id)
+                            ? prev.filter((item) => item !== id)
+                            : [...prev, id],
+                        )
+                      }
+                    >
+                      @{m.name}
+                    </button>
+                  );
+                })}
+              </div>
             </label>
           )}
           <div>

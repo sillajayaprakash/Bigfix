@@ -34,6 +34,21 @@ function formatStatusLabel(status: string): string {
   }
 }
 
+function formatPriorityLabel(priority: string): string {
+  switch (priority) {
+    case "CRITICAL":
+      return "Critical";
+    case "HIGH":
+      return "High";
+    case "MEDIUM":
+      return "Medium";
+    case "LOW":
+      return "Low";
+    default:
+      return priority;
+  }
+}
+
 function statusBadgeClass(status: string): string {
   switch (status) {
     case "OPEN":
@@ -719,7 +734,10 @@ export function IssuesPanel({
               className={`${ui.segmentedTab} ${
                 viewMode === "kanban" ? ui.segmentedTabActive : ""
               }`}
-              onClick={() => setViewMode("kanban")}
+              onClick={() => {
+                setSelectedIssue(null);
+                setViewMode("kanban");
+              }}
             >
               Kanban
             </button>
@@ -730,7 +748,10 @@ export function IssuesPanel({
               className={`${ui.segmentedTab} ${
                 viewMode === "dashboard" ? ui.segmentedTabActive : ""
               }`}
-              onClick={() => setViewMode("dashboard")}
+              onClick={() => {
+                setSelectedIssue(null);
+                setViewMode("dashboard");
+              }}
             >
               Dashboard
             </button>
@@ -1135,7 +1156,7 @@ export function IssuesPanel({
                             marginBottom: "2px",
                           }}
                         >
-                          <span>{p}</span>
+                          <span>{formatPriorityLabel(p)}</span>
                           <span>{count}</span>
                         </div>
                         <div
@@ -1211,42 +1232,103 @@ export function IssuesPanel({
                   ))}
                 </div>
               </div>
-              <svg
-                viewBox="0 0 280 80"
-                style={{ width: "100%", height: "80px", display: "block" }}
-                role="img"
-                aria-label={`${activityDays}-day activity: ${activitySeries.reduce((s, d) => s + d.created, 0)} created, ${activitySeries.reduce((s, d) => s + d.resolved, 0)} resolved`}
-              >
-                {activitySeries.map((day, idx) => {
-                  const maxVal = Math.max(
-                    1,
-                    ...activitySeries.map((d) => Math.max(d.created, d.resolved)),
-                  );
-                  const cH = Math.round((day.created / maxVal) * 60);
-                  const rH = Math.round((day.resolved / maxVal) * 60);
-                  const x = idx * 20;
-                  return (
-                    <g key={day.date}>
-                      <rect
-                        x={x + 2}
-                        y={70 - cH}
-                        width={7}
-                        height={cH}
-                        fill="#38bdf8"
-                        rx={1}
-                      />
-                      <rect
-                        x={x + 10}
-                        y={70 - rH}
-                        width={7}
-                        height={rH}
-                        fill="#4ade80"
-                        rx={1}
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
+              {(() => {
+                const maxVal = Math.max(
+                  1,
+                  ...activitySeries.map((d) => Math.max(d.created, d.resolved)),
+                );
+                const tickStep = Math.max(1, Math.ceil(maxVal / 4));
+                const ticks: number[] = [];
+                for (let t = 0; t <= maxVal; t += tickStep) {
+                  ticks.push(t);
+                }
+                if (ticks[ticks.length - 1] !== maxVal) {
+                  ticks.push(maxVal);
+                }
+                const leftPad = 24;
+                const topPad = 8;
+                const chartH = 72;
+                const barSlot = Math.max(14, Math.floor(280 / Math.max(1, activitySeries.length)));
+                const svgWidth = leftPad + activitySeries.length * barSlot + 8;
+                const labelInterval = Math.max(1, Math.ceil(activitySeries.length / 5));
+
+                return (
+                  <svg
+                    viewBox={`0 0 ${svgWidth} 104`}
+                    style={{ width: "100%", height: "120px", display: "block" }}
+                    role="img"
+                    aria-label={`${activityDays}-day activity: ${activitySeries.reduce((s, d) => s + d.created, 0)} created, ${activitySeries.reduce((s, d) => s + d.resolved, 0)} resolved`}
+                  >
+                    {ticks.map((tick) => {
+                      const y = topPad + chartH - (tick / maxVal) * chartH;
+                      return (
+                        <g key={`tick-${tick}`}>
+                          <line
+                            x1={leftPad}
+                            y1={y}
+                            x2={svgWidth - 4}
+                            y2={y}
+                            stroke="rgba(148, 163, 184, 0.16)"
+                            strokeDasharray="2 2"
+                          />
+                          <text
+                            x={leftPad - 4}
+                            y={y + 3}
+                            textAnchor="end"
+                            fontSize="8"
+                            fill="#94a3b8"
+                          >
+                            {tick}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {activitySeries.map((day, idx) => {
+                      const cH = Math.round((day.created / maxVal) * chartH);
+                      const rH = Math.round((day.resolved / maxVal) * chartH);
+                      const x = leftPad + idx * barSlot;
+                      const barW = Math.max(4, Math.floor((barSlot - 4) / 2));
+                      const showXLabel =
+                        idx === 0 ||
+                        idx === activitySeries.length - 1 ||
+                        idx % labelInterval === 0;
+                      const shortDate = day.date.slice(5);
+                      return (
+                        <g key={day.date}>
+                          <title>{`${day.date}: ${day.created} created, ${day.resolved} resolved`}</title>
+                          <rect
+                            x={x + 1}
+                            y={topPad + chartH - cH}
+                            width={barW}
+                            height={cH}
+                            fill="#38bdf8"
+                            rx={1}
+                          />
+                          <rect
+                            x={x + 2 + barW}
+                            y={topPad + chartH - rH}
+                            width={barW}
+                            height={rH}
+                            fill="#4ade80"
+                            rx={1}
+                          />
+                          {showXLabel && (
+                            <text
+                              x={x + barSlot / 2}
+                              y={topPad + chartH + 14}
+                              textAnchor="middle"
+                              fontSize="8"
+                              fill="#94a3b8"
+                            >
+                              {shortDate}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
+                );
+              })()}
               <p className={styles.muted} style={{ fontSize: "0.8rem", margin: "0.25rem 0 0" }}>
                 Total created: {activitySeries.reduce((s, d) => s + d.created, 0)} · Total resolved: {activitySeries.reduce((s, d) => s + d.resolved, 0)}
               </p>
@@ -1329,7 +1411,7 @@ export function IssuesPanel({
                         }}
                       >
                         <span className={priorityBadgeClass(item.priority)}>
-                          {item.priority}
+                          {formatPriorityLabel(item.priority)}
                         </span>
                         <span className={styles.badge}>{item.category}</span>
                         <span
@@ -1423,7 +1505,7 @@ export function IssuesPanel({
                 {item.archivedAt ? "Archived" : formatStatusLabel(item.status)}
               </span>
               <span className={priorityBadgeClass(item.priority)}>
-                {item.priority}
+                {formatPriorityLabel(item.priority)}
               </span>
               <span className={styles.muted} style={{ fontSize: "0.8rem" }}>
                 {item.assigneeId ? "Assigned" : "Unassigned"}
@@ -1495,7 +1577,7 @@ export function IssuesPanel({
                 {selectedIssue.issueKey}: {selectedIssue.title}
               </h4>
               <p className={styles.muted} style={{ margin: "0.25rem 0" }}>
-                Type: {selectedIssue.type} · Priority: {selectedIssue.priority}{" "}
+                Type: {selectedIssue.type} · Priority: {formatPriorityLabel(selectedIssue.priority)}{" "}
                 · Severity: {selectedIssue.severity}
               </p>
             </div>
@@ -1700,7 +1782,7 @@ export function IssuesPanel({
               </div>
               <div style={{ fontSize: "0.85rem" }}>
                 <span className={styles.muted}>Priority: </span>
-                <strong>{selectedIssue.priority}</strong>
+                <strong>{formatPriorityLabel(selectedIssue.priority)}</strong>
               </div>
               <div style={{ fontSize: "0.85rem" }}>
                 <span className={styles.muted}>Severity: </span>
@@ -1927,7 +2009,7 @@ export function IssuesPanel({
                     </details>
                   );
                 })()}
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1rem", marginTop: "0.35rem" }}>
                   {aiResult.analysis.suggestedSolution && (
                     <div>
                       <strong>Suggested Solutions</strong>

@@ -150,15 +150,32 @@ export function AttachmentsPanel({
 
       {canWrite && !isReadOnly && (
         <div style={{ marginBottom: "0.5rem" }}>
-          <input
-            type="file"
-            aria-label="Upload attachment"
-            disabled={busy}
-            onChange={(e) => void handleUpload(e)}
-          />
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              padding: "0.45rem 0.85rem",
+              borderRadius: "6px",
+              border: "1px solid var(--border, #2a2f3a)",
+              background: "rgba(255, 255, 255, 0.04)",
+              cursor: busy ? "not-allowed" : "pointer",
+              fontSize: "0.85rem",
+              fontWeight: 500,
+              width: "fit-content",
+            }}
+          >
+            <span>{busy ? "Uploading…" : "Choose file to upload"}</span>
+            <input
+              type="file"
+              aria-label="Upload attachment"
+              disabled={busy}
+              onChange={(e) => void handleUpload(e)}
+              style={{ display: "none" }}
+            />
+          </label>
           <div className={styles.muted} style={{ fontSize: "0.8rem" }}>
-            Allowed: PNG, JPEG, WEBP, PDF, plain text (max 5 MB). Malware
-            scanning is deferred in this local demo.
+            Allowed: PNG, JPEG, WEBP, PDF, TXT (max 5 MB). Automated virus scanning is not enabled in this demo.
           </div>
         </div>
       )}

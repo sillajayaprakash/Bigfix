@@ -20,7 +20,8 @@ import styles from "./workspace-dashboard.module.css";
 import ui from "./ui.module.css";
 
 const API_ORIGIN =
-  process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:4000";
+  process.env.NEXT_PUBLIC_API_ORIGIN ??
+  (process.env.NODE_ENV === "production" ? "" : "http://127.0.0.1:4000");
 
 type WorkspaceRole =
   | "ADMIN"
@@ -206,7 +207,14 @@ async function callApi(
   try {
     responseBody = await response.json();
   } catch {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("bugtrack:session-expired"));
+    }
     throw new Error("The API returned an unreadable response.");
+  }
+
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("bugtrack:session-expired"));
   }
   if (
     !isRecord(responseBody) ||
@@ -251,10 +259,12 @@ export default function WorkspaceDashboard({
   user,
   csrfToken,
   onLogout,
+  onSessionExpired,
 }: {
   user: User;
   csrfToken: string;
   onLogout: () => void;
+  onSessionExpired?: () => void;
 }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacePage, setWorkspacePage] = useState(1);
@@ -335,6 +345,15 @@ export default function WorkspaceDashboard({
     };
   }, [profileMenuOpen]);
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
+
+  useEffect(() => {
+    if (!onSessionExpired) return;
+    const handleExpired = () => onSessionExpired();
+    window.addEventListener("bugtrack:session-expired", handleExpired);
+    return () => {
+      window.removeEventListener("bugtrack:session-expired", handleExpired);
+    };
+  }, [onSessionExpired]);
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
   const [isLoadingProject, setIsLoadingProject] = useState(false);
   const [isWorking, setIsWorking] = useState(false);
@@ -1722,7 +1741,10 @@ export default function WorkspaceDashboard({
                           <span className={styles.projectKey}>
                             {project.key}
                           </span>
-                          <span className={styles.projectRowName}>
+                          <span
+                            className={styles.projectRowName}
+                            style={{ minWidth: 0, flex: 1, whiteSpace: "normal", wordBreak: "break-word" }}
+                          >
                             <strong>{project.name}</strong>
                             <span>
                               {project.description || "No description"}
@@ -1766,7 +1788,10 @@ export default function WorkspaceDashboard({
                                 style={{ cursor: "default", justifyContent: "space-between" }}
                               >
                                 <span className={styles.projectKey}>{project.key}</span>
-                                <span className={styles.projectRowName}>
+                                <span
+                            className={styles.projectRowName}
+                            style={{ minWidth: 0, flex: 1, whiteSpace: "normal", wordBreak: "break-word" }}
+                          >
                                   <strong>{project.name}</strong>
                                   <span>
                                     Archived {new Date(project.updatedAt).toLocaleDateString()}

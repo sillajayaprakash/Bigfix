@@ -10,7 +10,8 @@ import WorkspaceDashboard from "./workspace-dashboard";
 import { ResetPasswordPanel } from "./reset-password-panel";
 
 const API_ORIGIN =
-  process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:4000";
+  process.env.NEXT_PUBLIC_API_ORIGIN ??
+  (process.env.NODE_ENV === "production" ? "" : "http://127.0.0.1:4000");
 
 interface ApiResponse {
   success: boolean;
@@ -366,7 +367,16 @@ export default function HomePage() {
   if (isInitializing) {
     return (
       <main className="auth-shell" aria-busy="true">
-        <p role="status">Loading your BugTrack session…</p>
+        <section className="auth-card" role="status" aria-label="Loading your BugTrack session">
+          <div className="brand-mark" aria-hidden="true">
+            B
+          </div>
+          <div style={{ display: "grid", gap: "0.75rem", marginTop: "1rem" }}>
+            <div style={{ height: "1.25rem", width: "60%", borderRadius: "6px", background: "rgba(148, 163, 184, 0.16)" }} />
+            <div style={{ height: "2.4rem", width: "100%", borderRadius: "8px", background: "rgba(148, 163, 184, 0.1)" }} />
+            <div style={{ height: "2.4rem", width: "100%", borderRadius: "8px", background: "rgba(148, 163, 184, 0.1)" }} />
+          </div>
+        </section>
       </main>
     );
   }
@@ -377,6 +387,13 @@ export default function HomePage() {
         user={user}
         csrfToken={csrfToken}
         onLogout={() => void logout()}
+        onSessionExpired={() => {
+          setUser(null);
+          setCsrfToken(null);
+          setMode("login");
+          setErrorMessage("");
+          setNotice("Your session expired. Please sign in again.");
+        }}
       />
     );
   }

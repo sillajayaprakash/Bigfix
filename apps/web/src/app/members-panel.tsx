@@ -494,7 +494,9 @@ export function MembersPanel({
             </div>
           )}
 
-          <h4 style={{ margin: "0 0 0.5rem" }}>Workspace Members</h4>
+          {view === "members" && (
+            <>
+              <h4 style={{ margin: "0 0 0.5rem" }}>Workspace Members</h4>
           <div style={{ display: "grid", gap: "0.5rem" }}>
             {members.map((m) => {
               const isSelf = m.userId === currentUserId;
@@ -563,6 +565,8 @@ export function MembersPanel({
               );
             })}
           </div>
+            </>
+          )}
         </>
       )}
     </section>

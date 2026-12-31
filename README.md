@@ -2,7 +2,10 @@
 
 [![CI](https://github.com/sillajayaprakash/Bigfix/actions/workflows/ci.yml/badge.svg)](https://github.com/sillajayaprakash/Bigfix/actions/workflows/ci.yml)
 
-BugTrack is a local-first, multi-workspace issue tracker with role-based access control, real-time collaboration, and strict workspace isolation.
+BugTrack is a multi-workspace issue tracker with role-based access control, real-time collaboration, strict workspace isolation, and Groq-powered AI debugging assistance.
+
+- **Live Demo:** https://bugtrack-web.vercel.app/
+- **Deployment Stack:** Vercel (Next.js frontend) · Render (Express + Socket.IO API) · MongoDB Atlas · Groq AI · Cloudflare R2 · Brevo HTTP API
 
 ## Features
 
