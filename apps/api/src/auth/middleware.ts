@@ -61,8 +61,33 @@ export function clearSessionCookie(response: Response): void {
 
 export function createAllowedOrigin(expectedOrigin: string): RequestHandler {
   const origin = new URL(expectedOrigin).origin;
+  const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
+
   return (request, response, next) => {
-    if (request.get("origin") !== origin) {
+    const requestOrigin = request.get("origin");
+    if (requestOrigin !== undefined) {
+      if (requestOrigin !== origin) {
+        response.status(403).json({
+          success: false,
+          message: "This request origin is not allowed.",
+          error: { code: "ORIGIN_NOT_ALLOWED" },
+        });
+        return;
+      }
+      next();
+      return;
+    }
+
+    const referer = request.get("referer");
+    if (referer !== undefined) {
+      try {
+        if (new URL(referer).origin === origin) {
+          next();
+          return;
+        }
+      } catch {
+        // Invalid Referer URL falls through to 403
+      }
       response.status(403).json({
         success: false,
         message: "This request origin is not allowed.",
@@ -70,7 +95,17 @@ export function createAllowedOrigin(expectedOrigin: string): RequestHandler {
       });
       return;
     }
-    next();
+
+    if (safeMethods.has(request.method.toUpperCase())) {
+      next();
+      return;
+    }
+
+    response.status(403).json({
+      success: false,
+      message: "This request origin is not allowed.",
+      error: { code: "ORIGIN_NOT_ALLOWED" },
+    });
   };
 }
 
